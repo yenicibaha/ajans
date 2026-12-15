@@ -1,0 +1,36 @@
+{
+  "name": "ajans",
+  "version": "2.0.0",
+  "description": "AJANS: Universal Multi-AI Autonomous Software Squad & 2D Pixel Office Cockpit (Claude, Gemini, OpenAI, DeepSeek, OpenRouter, Grok, Ollama)",
+  "main": "dashboard/server.js",
+  "scripts": {
+    "start": "./setup_and_run.sh --turbo",
+    "agy": "./setup_and_run.sh --agy --turbo",
+    "dashboard": "node dashboard/server.js",
+    "claude": "./setup_and_run.sh --claude --turbo",
+    "gemini": "./setup_and_run.sh --gemini --turbo",
+    "openai": "./setup_and_run.sh --openai --turbo",
+    "deepseek": "./setup_and_run.sh --deepseek --turbo",
+    "openrouter": "./setup_and_run.sh --openrouter --turbo",
+    "ollama": "./setup_and_run.sh --ollama --turbo",
+    "stop": "./stop_engine.sh",
+    "test": "python3 tests/test_multi_ai_engine.py && python3 tests/qa_gate.py"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yenicibaha/ajans.git"
+  },
+  "keywords": [
+    "multi-agent",
+    "autonomous-agents",
+    "claude",
+    "gemini",
+    "openai",
+    "deepseek",
+    "ollama",
+    "openrouter",
+    "pixel-office",
+    "ai-software-engineering"
+  ],
+  "license": "MIT"
+}

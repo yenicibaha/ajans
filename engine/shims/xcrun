@@ -1,0 +1,3 @@
+#!/bin/sh
+# AJANS heavy-job shim: serializes heavy builds/tests across agents (see engine/heavy_lock.py).
+exec python3 "$(dirname "$0")/../heavy_lock.py" shim xcrun "$@"

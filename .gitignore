@@ -1,0 +1,49 @@
+.DS_Store
+*.log
+collaboration/alerts/PENDING_*.md
+collaboration/metrics/*.json
+collaboration/metrics/*.jsonl
+collaboration/checkpoints/
+collaboration/media/
+collaboration/builds/
+collaboration/memory/knowledge_graph.json
+collaboration/commands/
+collaboration/inbox/
+node_modules/
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+.env.*
+!.env.example
+backend/dist/
+backend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.dart_tool/
+frontend/node_modules/
+*.tar.gz
+collaboration/metrics/*.pid
+collaboration/metrics/*.lock
+collaboration/metrics/*.tmp.*
+
+# Remotion render project (shared by Claude video ads)
+collaboration/media/remotion/node_modules/
+collaboration/media/remotion/out/
+
+# account_pool config edit lock
+config/*.lock
+
+# Product data stays local: the studio's board, requests, reviews, memory and media,
+# the product specs, and the product-specific marketing config and prompts.
+collaboration/*
+!collaboration/README.md
+specs/*
+!specs/README.md
+config/marketing.json
+prompts/local/
+docs/assets/dashboard.png
+# Machine-specific install state
+.agents/ecc-install-state.json
+.gemini/ecc-install-state.json

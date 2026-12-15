@@ -1,0 +1,83 @@
+{
+  "_comment": "Copy to config/marketing.json and fill in your product. Nova (marketing lead) produces one campaign per interval and never publishes: every poster set or video waits for Approve/Reject in the dashboard.",
+  "enabled": false,
+  "intervalMinutes": 240,
+  "maxPostsPerDay": 3,
+  "quietHours": [
+    1,
+    8
+  ],
+  "contentLanguage": "en",
+  "voice": "",
+  "platforms": [
+    "tiktok",
+    "instagram_reels",
+    "youtube_shorts"
+  ],
+  "pillars": [
+    "unboxing / first use: what the user gets and what it costs",
+    "impact: the measurable good the product does",
+    "local angle: places, habits and timing of the target city",
+    "partner side: how businesses on the platform benefit",
+    "trend format: adapt one rising sound, meme or format of the week",
+    "how it works: the core flow in 3 steps"
+  ],
+  "appSpecPath": "collaboration/media/brand/app_spec.md",
+  "targetMarket": "Your city, your country",
+  "geminiWebVideo": {
+    "enabled": false,
+    "maxClipsPerDay": 3,
+    "clipsPerCampaign": 2,
+    "_comment": "Disabled: never produced a clip. Set outputFormat=video and enabled=true to retry Safari -> gemini.google.com."
+  },
+  "trendResearch": {
+    "enabled": true,
+    "refreshHours": 24,
+    "focus": [
+      "TikTok / Reels trends in the target market",
+      "local news and events",
+      "topics close to the product"
+    ]
+  },
+  "outputFormat": "posters",
+  "appName": "my-app",
+  "posters": {
+    "perCampaign": 4,
+    "formats": [
+      "story",
+      "feed"
+    ],
+    "_comment": "Slogans in ONE language (contentLanguage), rendered by engine/poster_render.py."
+  },
+  "cloudflare": {
+    "maxImagesPerDay": 40,
+    "_comment": "engine/cf_image.py; operator sets credentials with cf-ai-suite setup.mjs. Free plan 10k neurons/day ≈ 95 klein-4b images."
+  },
+  "videoAds": {
+    "enabled": true,
+    "model": "sonnet",
+    "scriptModel": "sonnet",
+    "maxPendingScripts": 2,
+    "tts": "freellm",
+    "ttsModel": "auto",
+    "ttsVoice": "alloy",
+    "imageModel": null,
+    "_comment": "Nova writes a script per campaign (operator briefs: on Claude scriptModel). On approval engine/video_assets.py makes Gemini (agy, pooled accounts) generate scene images and reads each voiceover through `tts` (freellm = local FreeLLMAPI /v1/audio/speech with ttsModel/ttsVoice; agy cannot write audio files), ElevenLabs fallback, never macOS say; Kai (director) only edits and renders on Claude with Remotion."
+  },
+  "scout": {
+    "enabled": false,
+    "intervalMinutes": 1440,
+    "appRepo": "/path/to/your/app",
+    "captureScript": "scripts/e2e_ios.sh",
+    "captureTarget": "integration_test/marketing_capture_test.dart",
+    "captureMaxSeconds": 1500,
+    "ideasSpec": "specs/MARKETING_IDEAS.md",
+    "designSpec": "specs/DESIGN_SYSTEM.md",
+    "font": "frontend/assets/fonts/brand.ttf",
+    "logo": "brand/logo.png",
+    "ideasPerRun": 4,
+    "postersPerRun": 3,
+    "_comment": "Iris (scout): one real-app capture + idea set per interval; posters go to the approval queue, never published."
+  },
+  "audience": "the target audience"
+}

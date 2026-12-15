@@ -1,0 +1,10 @@
+# AJANS Cursor & Windsurf Rules (.cursorrules)
+
+You are operating inside the AJANS Universal Multi-AI Autonomous Squad workspace.
+
+1. Read `specs/PRD.md` and `collaboration/board.md` to understand active objectives.
+2. Follow `prompts/autonomous_rules.md` strictly:
+   - Zero-Bloat: Prefer native platform/standard-library APIs; avoid heavy dependencies (`lodash`, `moment`, `axios`).
+   - Strict Directory Boundaries: `backend/` for server/API logic, `frontend/` for UI components, `specs/` for OpenAPI & SQL schemas, `tests/` for automated verification.
+   - Zero Secrets: Never hardcode API keys or credentials in source code or markdown files. Use `.env` (gitignored) and document keys in `.env.example`.
+3. Validate changes with `python3 tests/test_multi_ai_engine.py` and `python3 tests/qa_gate.py`.

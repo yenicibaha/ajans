@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AJANS">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
+  <title>AJANS iPhone Remote</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #141822;
+      --card-2: #1b2030;
+      --border: rgba(255,255,255,0.09);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --orange: #f97316;
+      --safe-b: env(safe-area-inset-bottom, 12px);
+      --safe-t: env(safe-area-inset-top, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+    }
+
+    header {
+      padding: calc(var(--safe-t) + 10px) 16px 10px;
+      background: rgba(18, 22, 32, 0.95); backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+    .mark {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: linear-gradient(135deg, #38bdf8, #4f46e5);
+      display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff;
+    }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 99px;
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      font-size: 11px; font-weight: 600; color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .dot.active { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.working { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+    main { flex: 1; overflow-y: auto; padding: 14px 14px 22px; }
+    .tab-view { display: none; flex-direction: column; gap: 12px; }
+    .tab-view.active { display: flex; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 13px 14px;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted); margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .ctrl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn {
+      border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+      font-family: inherit; font-size: 13px; font-weight: 700;
+      padding: 11px 12px; border-radius: 11px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: linear-gradient(135deg, #2563eb, #4f46e5); border: none; color: #fff; }
+    .btn-firefly { background: linear-gradient(135deg, #ea580c, #dc2626); border: none; color: #fff; }
+    .btn-green { background: rgba(16, 185, 129, 0.18); border-color: rgba(52, 211, 153, 0.4); color: var(--green); }
+    .btn-amber { background: rgba(245, 158, 11, 0.16); border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
+    .btn-red { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.4); color: var(--red); }
+
+    .agent-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 11px; border-radius: 11px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      margin-bottom: 7px; cursor: pointer;
+    }
+    .agent-item:last-child { margin-bottom: 0; }
+    .ag-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .ag-name { font-size: 13px; font-weight: 700; }
+    .ag-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+    .ag-tk { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent); font-weight: 600; }
+
+    textarea, input, select {
+      width: 100%; background: #090b10; border: 1px solid var(--border);
+      border-radius: 11px; color: #fff; font-family: inherit; font-size: 14px;
+      padding: 11px 12px; outline: none;
+    }
+    textarea { min-height: 82px; resize: none; margin-bottom: 9px; }
+
+    .reply-box {
+      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+      background: rgba(56, 189, 248, 0.07); border: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 12px; line-height: 1.5; white-space: pre-wrap; color: #e2e8f0;
+    }
+
+    .build-row {
+      padding: 10px 11px; border-radius: 11px;
+      background: rgba(255,255,255,0.035); border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    .meter-track { height: 7px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; margin: 6px 0 4px; }
+    .meter-fill { height: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); border-radius: 99px; }
+
+    nav.bottom-bar {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: rgba(16, 20, 30, 0.97); backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      padding: 7px 6px calc(var(--safe-b) + 4px);
+    }
+    .nav-btn {
+      border: none; background: transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-family: inherit; font-size: 10.5px; font-weight: 600; padding: 4px 0; cursor: pointer;
+    }
+    .nav-btn .ic { font-size: 18px; }
+    .nav-btn.active { color: var(--accent); }
+
+    /* PIN Auth Gate Overlay */
+    #pin-gate {
+      position: fixed; inset: 0; background: var(--bg); z-index: 500;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center;
+    }
+    #pin-gate.open { display: flex; }
+
+    /* Agent Log Sheet */
+    #log-sheet {
+      position: fixed; inset: 0; background: var(--bg); z-index: 300;
+      display: none; flex-direction: column; padding-top: var(--safe-t);
+    }
+    #log-sheet.open { display: flex; }
+    .sheet-logs {
+      flex: 1; overflow-y: auto; padding: 12px; font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; line-height: 1.5; background: #06080d; color: #cbd5e1; white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- PIN SECURITY GATE (Shown only if remote client isn't paired yet) -->
+  <div id="pin-gate">
+    <div class="mark" style="width:52px; height:52px; font-size:22px; border-radius:15px; margin-bottom:14px;">AJ</div>
+    <h2 style="font-size:19px; margin-bottom:6px;">AJANS Mobile Security</h2>
+    <p style="font-size:13px; color:var(--muted); margin-bottom:18px; max-width:290px;">
+      Enter the 6-digit Studio Pairing PIN shown on your desktop dashboard (or scan the QR code).
+    </p>
+    <input id="pin-input" type="tel" maxlength="6" placeholder="6-Digit PIN" style="max-width:220px; text-align:center; font-size:20px; letter-spacing:0.25em; font-weight:800; margin-bottom:12px;">
+    <button class="btn btn-primary" style="width:220px;" onclick="submitPin()">Unlock Studio</button>
+    <div id="pin-err" style="color:var(--red); font-size:12px; margin-top:10px;"></div>
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="mark">AJ</div>
+      <span>AJANS Mobile</span>
+    </div>
+    <div class="status-pill">
+      <span id="m-dot" class="dot"></span>
+      <span id="m-status">Connecting...</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1: STUDIO CONTROL & AGENTS -->
+    <section id="tab-studio" class="tab-view active">
+      <div class="card" style="border-color:rgba(56,189,248,0.4);">
+        <div class="card-title">
+          <span style="color:var(--accent);">📂 Active Target Project</span>
+          <span id="m-ws-stack" style="font-size:10px; color:var(--green); text-transform:none;">-</span>
+        </div>
+        <div style="display:flex; gap:7px; align-items:center;">
+          <select id="m-ws-select" onchange="mobileSwitchWorkspace(this.value)" style="flex:1; font-size:13px; font-weight:700; padding:9px 10px;"></select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Studio Power</span>
+          <span id="m-sprint" style="color:var(--green);">Sprint 0%</span>
+        </div>
+        <div class="ctrl-grid">
+          <button class="btn btn-green" onclick="postAct('lead',{action:'start_all',provider:'auto',turbo:true})">▶ Start</button>
+          <button class="btn btn-amber" onclick="postAct('lead',{action:'pause_all'})">⏸ Pause</button>
+          <button class="btn btn-red" onclick="if(confirm('Stop all agents?'))postAct('lead',{action:'stop_all'})">⏹ Stop</button>
+        </div>
+        <button id="m-free-tier-btn" class="btn" style="width:100%; margin-top:8px;" onclick="postAct('lead',{action:'toggle_free_tier'})">⚡ Free Tier (3.8 Flash + Hydrogen): OFF</button>
+      </div>
+
+      <div class="card" style="border-color:rgba(250,204,21,0.3);">
+        <div class="card-title"><span>🏆 Employee of the Day</span></div>
+        <div style="font-size:14px; font-weight:800; color:#facc15;" id="m-eotd">-</div>
+        <div style="font-size:11.5px; color:var(--muted); margin-top:2px;" id="m-eotd-sub">-</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Studio Squad (Tap Agent for Logs)</span></div>
+        <div id="m-agents"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: DIRECT PROMPTS (LEO + MARKETING) -->
+    <section id="tab-prompt" class="tab-view">
+      <div class="card">
+        <div class="card-title">
+          <span>👑 Software Leader Leo</span>
+          <button class="btn btn-red" style="padding:3px 9px; font-size:10.5px;" onclick="postAct('lead',{action:'stop_lead'})">🛑 Stop Leo</button>
+        </div>
+        <div id="m-leo-atts" style="display:flex; flex-wrap:wrap; gap:5px; margin-bottom:7px;"></div>
+        <textarea id="m-leo-inp" placeholder="Tell Leo what to build, fix, or design (attach photos or specs below)..."></textarea>
+        <div style="display:flex; gap:6px;">
+          <input id="m-leo-photo" type="file" accept="image/*" multiple style="display:none;" onchange="handleMobileFiles(this.files, 'm-leo-photo')">
+          <input id="m-leo-file" type="file" multiple style="display:none;" onchange="handleMobileFiles(this.files, 'm-leo-file')">
+          <button class="btn" style="padding:11px 11px;" onclick="document.getElementById('m-leo-photo').click()" title="Send Photo">📷</button>
+          <button class="btn" style="padding:11px 11px;" onclick="document.getElementById('m-leo-file').click()" title="Send File">📎</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="sendMobileLeo()">🚀 Dispatch</button>
+        </div>
+        <div id="m-leo-reply" class="reply-box" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🕘 Prompt History</span></div>
+        <div id="m-prompt-hist" style="display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto;"></div>
+      </div>
+
+      <div class="card" style="border-color:rgba(249,115,22,0.35);">
+        <div class="card-title"><span style="color:#fdba74;">📣 Marketing &amp; Firefly Video (Nova)</span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:9px;">
+          <select id="m-mkt-plat">
+            <option value="tiktok">TikTok 9:16</option>
+            <option value="instagram_reels">IG Reels 9:16</option>
+            <option value="youtube_shorts">YT Shorts 9:16</option>
+          </select>
+          <select id="m-mkt-tier">
+            <option value="T0">T0 Cloudflare AI</option>
+            <option value="T1" selected>T1 Firefly Video</option>
+            <option value="T2">T2 Firefly + Veo</option>
+          </select>
+        </div>
+        <textarea id="m-mkt-inp" placeholder="Describe the 9:16 video reel or social campaign..."></textarea>
+        <button class="btn btn-firefly" style="width:100%;" onclick="sendMobileMkt()">🔥 Generate 9:16 Reel</button>
+        <div id="m-mkt-reply" class="reply-box" style="display:none; border-color:rgba(249,115,22,0.35);"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: IPHONE APP BUILDS & INSTALL -->
+    <section id="tab-builds" class="tab-view">
+      <div class="card" style="border-color:rgba(56,189,248,0.4);">
+        <div class="card-title"><span style="color:var(--accent);">🍎 Install Produced App on iPhone</span></div>
+        <p style="font-size:12px; color:var(--muted); line-height:1.45; margin-bottom:10px;">
+          Open any produced app below in <b>iPhone Safari</b>, then tap <b>Share [↑] ➔ Add to Home Screen</b> for a fullscreen iOS icon (zero Apple certificates needed!):
+        </p>
+        <div id="m-live-apps" style="display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>🍎 iOS .IPA &amp; iPhone Delivery</span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <button class="btn btn-primary" onclick="triggerBuild('ios_pwa')">📲 iPhone Web App</button>
+          <button class="btn btn-green" onclick="triggerBuild('ipa')">🍎 Build iOS .IPA</button>
+          <button class="btn" onclick="triggerBuild('install')">📱 USB/Sim Install</button>
+          <button class="btn" onclick="triggerBuild('telegram')">✈️ Send .IPA (Telegram)</button>
+        </div>
+        <div id="m-build-status" style="font-size:11.5px; color:var(--amber); margin-top:9px;"></div>
+        <div id="m-builds-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: QUOTAS & GITHUB ROLLBACK -->
+    <section id="tab-git" class="tab-view">
+      <div class="card">
+        <div class="card-title">
+          <span>Quota Usage (% Used)</span>
+          <button class="btn" style="padding:4px 9px; font-size:11px;" onclick="if(confirm('Reset token counters?'))postAct('lead',{action:'reset_metrics'})">🧹 Reset</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600;">
+          <span>5-Hour Quota</span><span id="mq-5h">0% Used</span>
+        </div>
+        <div class="meter-track"><div id="mq-5h-bar" class="meter-fill" style="width:0%;"></div></div>
+
+        <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-top:8px;">
+          <span>1-Week Quota</span><span id="mq-7d">0% Used</span>
+        </div>
+        <div class="meter-track"><div id="mq-7d-bar" class="meter-fill" style="width:0%;"></div></div>
+
+        <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600; margin-top:8px;">
+          <span>Daily Tokens</span><span id="mq-tk">0</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>GitHub Commits &amp; Rollback</span>
+          <button class="btn btn-green" style="padding:4px 9px; font-size:11px;" onclick="gitAct('push')">⬆ Push</button>
+        </div>
+        <div id="m-commits"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AGENT TERMINAL FULLSCREEN SHEET -->
+  <div id="log-sheet">
+    <div style="padding:12px 16px; background:#121622; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+      <strong id="sh-title">Agent Terminal</strong>
+      <button class="btn" style="padding:5px 10px;" onclick="closeSheet()">✕ Close</button>
+    </div>
+    <div id="sh-logs" class="sheet-logs">Loading...</div>
+    <div style="padding:10px 12px calc(var(--safe-b) + 8px); background:#121622; border-top:1px solid var(--border); display:flex; gap:8px;">
+      <input id="sh-inp" placeholder="Direct message to agent..." onkeydown="if(event.key==='Enter')sendSheetCmd()">
+      <button class="btn btn-primary" style="width:90px;" onclick="sendSheetCmd()">Send</button>
+    </div>
+  </div>
+
+  <nav class="bottom-bar">
+    <button class="nav-btn active" onclick="switchTab('studio', this)"><span class="ic">🏢</span><span>Studio</span></button>
+    <button class="nav-btn" onclick="switchTab('prompt', this)"><span class="ic">💬</span><span>Prompt</span></button>
+    <button class="nav-btn" onclick="switchTab('builds', this)"><span class="ic">📲</span><span>App Builds</span></button>
+    <button class="nav-btn" onclick="switchTab('git', this)"><span class="ic">📊</span><span>Quotas/Git</span></button>
+  </nav>
+
+  <script>
+    let activeSheetAgent = null;
+    let stateCache = null;
+
+    function fmtTokens(n) {
+      const num = Number(n || 0);
+      if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+      return String(num);
+    }
+
+    function esc(s) { return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+      document.getElementById('tab-' + id).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    async function apiFetch(url, opts = {}) {
+      const res = await fetch(url, opts);
+      if (res.status === 401) {
+        document.getElementById('pin-gate').classList.add('open');
+        throw new Error('Unauthorized');
+      }
+      return res.json();
+    }
+
+    async function submitPin() {
+      const pin = document.getElementById('pin-input').value.trim();
+      const res = await fetch('/api/mobile/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById('pin-gate').classList.remove('open');
+        pollState();
+      } else {
+        document.getElementById('pin-err').innerText = 'Invalid PIN. Check Desktop Dashboard -> 📱 Mobile.';
+      }
+    }
+
+    function renderState(st) {
+      stateCache = st;
+      const dot = document.getElementById('m-dot');
+      const stTxt = document.getElementById('m-status');
+      if (st.system?.workingCount > 0) {
+        dot.className = 'dot working';
+        stTxt.innerText = `${st.system.workingCount} Active`;
+      } else if (st.system?.engineRunning) {
+        dot.className = 'dot active';
+        stTxt.innerText = 'In Lounge';
+      } else {
+        dot.className = 'dot';
+        stTxt.innerText = 'Offline';
+      }
+      document.getElementById('m-sprint').innerText = `Sprint ${st.board?.percent || 0}%`;
+
+      if (typeof st.freeTierOnly === 'boolean') {
+        const ftBtn = document.getElementById('m-free-tier-btn');
+        if (ftBtn) {
+          ftBtn.innerText = st.freeTierOnly ? '⚡ Free Tier (3.8 Flash + Hydrogen): ON' : '⚡ Free Tier (3.8 Flash + Hydrogen): OFF';
+          ftBtn.className = st.freeTierOnly ? 'btn btn-green' : 'btn';
+        }
+      }
+
+      if (st.activeWorkspace) {
+        document.getElementById('m-ws-stack').innerText = st.activeWorkspace.stackLabel || '';
+        const sel = document.getElementById('m-ws-select');
+        if (sel && document.activeElement !== sel && Array.isArray(st.workspaceCandidates)) {
+          sel.innerHTML = st.workspaceCandidates.map(c =>
+            `<option value="${esc(c.path)}" ${c.path === st.activeWorkspace.path ? 'selected' : ''}>${c.isFlutter ? '🍎 ' : '📁 '}${esc(c.name)} (${esc(c.path)})</option>`
+          ).join('');
+        }
+      }
+
+      if (st.employeeOfTheDay) {
+        document.getElementById('m-eotd').innerText = st.employeeOfTheDay.name;
+        document.getElementById('m-eotd-sub').innerText = st.employeeOfTheDay.statsText;
+      }
+
+      if (st.agents) {
+        const dailyMap = st.quotas?.windows?.daily?.perAgent || {};
+        document.getElementById('m-agents').innerHTML = Object.values(st.agents).map(a => `
+          <div class="agent-item" onclick="openSheet('${a.id}', '${esc(a.fullTitle)}')">
+            <div class="ag-left">
+              <span class="dot ${a.status === 'working' ? 'working' : a.status === 'waiting' ? 'active' : ''}"></span>
+              <div>
+                <div class="ag-name">${esc(a.name)} <span style="font-weight:400; font-size:11px; color:var(--muted);">• ${esc(a.model)}</span></div>
+                <div class="ag-sub">${esc(a.currentTask || a.role)}</div>
+              </div>
+            </div>
+            <span class="ag-tk">${fmtTokens(dailyMap[a.id] || 0)}</span>
+          </div>
+        `).join('');
+      }
+
+      if (st.managerInbox?.lastReply?.reply) {
+        const b = document.getElementById('m-leo-reply');
+        b.style.display = 'block';
+        b.innerText = st.managerInbox.lastReply.reply;
+      }
+      if (Array.isArray(st.promptHistory)) {
+        const histEl = document.getElementById('m-prompt-hist');
+        if (histEl) {
+          histEl.innerHTML = st.promptHistory.slice(0, 12).map((p, idx) => `
+            <div style="background:rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:9px; padding:8px 10px; font-size:11.5px;">
+              <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted); margin-bottom:3px;">
+                <span>${esc((p.role || 'lead').toUpperCase())} • ${esc(p.workspaceName || '')}</span>
+                <span style="color:${p.status === 'done' || p.status === 'dispatched' ? 'var(--green)' : 'var(--amber)'}; font-weight:700;">${esc(p.status)}</span>
+              </div>
+              <div style="color:#f8fafc; margin-bottom:4px;">${esc(p.text)}</div>
+              ${(p.attachments || []).map(a => `<span style="font-size:10px; color:var(--accent);">📎 ${esc(a.name)} </span>`).join('')}
+              ${p.reply ? `<div style="font-size:10.5px; color:var(--muted); margin-top:3px;">${esc(p.reply.slice(0, 140))}${p.reply.length > 140 ? '…' : ''}</div>` : ''}
+            </div>
+          `).join('') || '<div style="font-size:11.5px; color:var(--muted);">No prompts sent yet.</div>';
+        }
+      }
+      if (st.mediaInbox?.lastReply?.reply) {
+        const b = document.getElementById('m-mkt-reply');
+        b.style.display = 'block';
+        b.innerText = st.mediaInbox.lastReply.reply;
+      }
+
+      // Live Produced Apps & Builds (iPhone Safari Home Screen ready!)
+      const pages = st.producedProducts?.webPages || [];
+      const reels = st.mediaFactory?.items || [];
+      let appLinksHtml = pages.map(p => `
+        <a href="${p.previewUrl}?ios_install=1" target="_blank" class="btn btn-green" style="text-decoration:none; justify-content:space-between;">
+          <span>🍎 ${esc(p.name.slice(0, 28))}</span><span>Install on iPhone ↗</span>
+        </a>
+      `).join('');
+      if (reels.length > 0) {
+        appLinksHtml += `<a href="${reels[0].previewUrl}" target="_blank" class="btn btn-firefly" style="text-decoration:none; justify-content:space-between;">
+          <span>🔥 Latest 9:16 Firefly Reel</span><span>Watch ↗</span>
+        </a>`;
+      }
+      document.getElementById('m-live-apps').innerHTML = appLinksHtml || `<div style="font-size:12px; color:var(--muted);">No frontend screens produced yet.</div>`;
+
+      const builds = st.mobileBridge?.builds || [];
+      document.getElementById('m-builds-list').innerHTML = builds.map(b => `
+        <div class="build-row">
+          <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700;">
+            <span>${esc(b.platform)}</span>
+            <span style="color:var(--accent);">${b.sizeKB} KB</span>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin:3px 0 7px;">${esc(b.fileName)}</div>
+          <a href="${b.downloadUrl}" class="btn btn-primary" style="text-decoration:none; padding:8px;">⬇ Download to Phone</a>
+        </div>
+      `).join('');
+
+      // Quotas & Git
+      if (st.quotas) {
+        const p5 = st.quotas.fiveHour?.primaryPercent || 0;
+        const p7 = st.quotas.weekly?.primaryPercent || 0;
+        document.getElementById('mq-5h').innerText = `${p5}% Used`;
+        document.getElementById('mq-5h-bar').style.width = `${p5}%`;
+        document.getElementById('mq-7d').innerText = `${p7}% Used`;
+        document.getElementById('mq-7d-bar').style.width = `${p7}%`;
+        document.getElementById('mq-tk').innerText = `${fmtTokens(st.quotas.windows?.daily?.totalTokens || 0)} (${st.quotas.windows?.daily?.usedPercent || 0}% Used)`;
+      }
+
+      const commits = st.gitHistory?.commits || [];
+      document.getElementById('m-commits').innerHTML = commits.slice(0, 5).map(c => `
+        <div class="build-row">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <span style="font-family:monospace; font-size:11px; color:var(--accent);">${esc(c.shortSha)} (+${c.insertions}/-${c.deletions})</span>
+            <button class="btn btn-red" style="padding:3px 8px; font-size:10.5px;" onclick="rollbackSha('${esc(c.shortSha)}')">↩ Rollback</button>
+          </div>
+          <div style="font-size:11.5px; font-weight:600;">${esc(c.subject)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function pollState() {
+      try {
+        const st = await apiFetch('/api/state');
+        renderState(st);
+      } catch (e) {}
+    }
+
+    function postAct(role, payload) {
+      apiFetch(`/api/action/${role}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(r => { if (r.state) renderState(r.state); });
+    }
+
+    function mobileSwitchWorkspace(targetPath) {
+      if (!targetPath) return;
+      apiFetch('/api/workspace', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'select', path: targetPath })
+      }).then(r => { if (r.state) renderState(r.state); });
+    }
+
+    let mobileLeoAtts = [];
+    function renderMobileAtts() {
+      const box = document.getElementById('m-leo-atts');
+      if (!box) return;
+      box.innerHTML = mobileLeoAtts.map((a, i) => {
+        const isImg = String(a.mimeType || '').startsWith('image/') && a.dataBase64;
+        const thumb = isImg ? `<img src="${a.dataBase64}" style="width:20px;height:20px;border-radius:4px;object-fit:cover;">` : '📄';
+        return `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.3);border-radius:7px;padding:3px 7px;font-size:11px;color:#bae6fd;">${thumb} ${esc(a.name)} <b onclick="mobileLeoAtts.splice(${i},1);renderMobileAtts();" style="color:#f87171;cursor:pointer;">✕</b></span>`;
+      }).join('');
+    }
+    function handleMobileFiles(files, inputId) {
+      for (const f of Array.from(files || []).slice(0, 6)) {
+        const r = new FileReader();
+        r.onload = () => {
+          mobileLeoAtts.push({ name: f.name || 'photo.png', mimeType: f.type || 'application/octet-stream', size: f.size || 0, dataBase64: r.result });
+          renderMobileAtts();
+        };
+        r.readAsDataURL(f);
+      }
+      if (inputId) {
+        const inp = document.getElementById(inputId);
+        if (inp) inp.value = '';
+      }
+    }
+
+    function sendMobileLeo() {
+      const el = document.getElementById('m-leo-inp');
+      const txt = el.value.trim();
+      const atts = mobileLeoAtts.slice();
+      if (!txt && atts.length === 0) return;
+      el.value = '';
+      mobileLeoAtts = [];
+      document.getElementById('m-leo-atts').innerHTML = '';
+      const b = document.getElementById('m-leo-reply');
+      b.style.display = 'block';
+      b.innerText = `⏳ Sent to Leo: "${txt || 'Inspect attached files'}"\nOrchestrating squad now...`;
+      apiFetch('/api/action/lead', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'manager_prompt', command: txt, attachments: atts })
+      }).then(r => { if (r.state) renderState(r.state); }).catch(err => {
+        b.innerText = '❌ Connection lost (re-scan QR code if server restarted): ' + err.message;
+      });
+    }
+
+    function sendMobileMkt() {
+      const el = document.getElementById('m-mkt-inp');
+      const txt = el.value.trim();
+      if (!txt) return;
+      el.value = '';
+      postAct('media', {
+        action: 'media_prompt',
+        command: txt,
+        platform: document.getElementById('m-mkt-plat').value,
+        tier: document.getElementById('m-mkt-tier').value
+      });
+    }
+
+    function triggerBuild(kind) {
+      const stEl = document.getElementById('m-build-status');
+      stEl.innerText = '⏳ Packaging build for phone...';
+      apiFetch('/api/builds', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: kind, originUrl: window.location.origin })
+      }).then(res => {
+        if (res.state) renderState(res.state);
+        if (res.result?.ok) {
+          stEl.innerText = res.result.note || '✅ Build ready! Tap Download below.';
+        } else {
+          stEl.innerText = 'ℹ️ ' + (res.result?.error || 'Completed');
+        }
+      });
+    }
+
+    function gitAct(action, extra = {}) {
+      apiFetch('/api/git', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...extra })
+      }).then(r => { if (r.state) renderState(r.state); });
+    }
+
+    function rollbackSha(sha) {
+      if (confirm(`Roll back workspace deliverables to ${sha}?`)) gitAct('rollback', { targetSha: sha });
+    }
+
+    function openSheet(id, title) {
+      activeSheetAgent = id;
+      document.getElementById('sh-title').innerText = title;
+      document.getElementById('log-sheet').classList.add('open');
+      loadSheetLogs();
+    }
+    function closeSheet() {
+      document.getElementById('log-sheet').classList.remove('open');
+      activeSheetAgent = null;
+    }
+    function loadSheetLogs() {
+      if (!activeSheetAgent) return;
+      apiFetch(`/api/logs/${activeSheetAgent}`).then(d => {
+        document.getElementById('sh-logs').innerText = d.logs || '(No logs)';
+      }).catch(() => {});
+    }
+    function sendSheetCmd() {
+      const inp = document.getElementById('sh-inp');
+      const txt = inp.value.trim();
+      if (!txt || !activeSheetAgent) return;
+      inp.value = '';
+      postAct(activeSheetAgent, { action: 'send_command', command: txt });
+      setTimeout(loadSheetLogs, 2000);
+    }
+
+    pollState();
+    setInterval(pollState, 2500);
+    setInterval(loadSheetLogs, 2500);
+  </script>
+</body>
+</html>

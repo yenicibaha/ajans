@@ -1,0 +1,414 @@
+{
+  "_comment": "AJANS account pool. 'home': null = your real-HOME agy login; profiles live in ~/.ajans/accounts/<id> (sign in: python3 engine/account_pool.py login <id>). Setup: 2 paid (gemini-paid, gemini-paid-2) + 2 free (gemini-free-1, gemini-free-2). Model ids must match `agy models` (Dec 2026: gemini-4-*, gemini-pro-orchestrator*, claude-*-5-5-*; free accounts only gemini-4-hydrogen-*). Paid accounts lead with gemini-4-neon-* (code/design), gemini-4-carbon-* (qa/ops/media) and gemini-pro-orchestrator-neon.. freellm 'opus' is pinned to Kimi K3.1 Pro (NVIDIA) in FreeLLMAPI and is the first fallback after paid Gemini. The operator's own Claude subscription is kept out of studio routing (operator order 2026-12-12).",
+  "accounts": [
+    {
+      "id": "gemini-paid",
+      "kind": "agy",
+      "plan": "paid",
+      "home": null,
+      "maxConcurrent": 3,
+      "enabled": true,
+      "label": "Gemini Pro #1 (ücretli) — ana agy girişi",
+      "tier": "Google AI Pro (ücretli)",
+      "email": "",
+      "models": "Gemini 4 Neon/Carbon/Hydrogen/Argon · Orchestrator · Claude Opus/Sonnet 5.5"
+    },
+    {
+      "id": "gemini-paid-2",
+      "kind": "agy",
+      "plan": "paid",
+      "home": "~/.ajans/accounts/gemini-paid-2",
+      "maxConcurrent": 3,
+      "enabled": true,
+      "label": "Gemini Pro #2 (ücretli) — ayrı profil",
+      "tier": "Google AI Pro (ücretli)",
+      "email": "",
+      "models": "Gemini 4 Neon/Carbon/Hydrogen/Argon · Orchestrator · Claude Opus/Sonnet 5.5"
+    },
+    {
+      "id": "gemini-free-1",
+      "kind": "agy",
+      "plan": "free",
+      "home": "~/.ajans/accounts/gemini-free-1",
+      "maxConcurrent": 1,
+      "enabled": true,
+      "label": "Gemini ücretsiz #1",
+      "tier": "Ücretsiz Google hesabı",
+      "email": "",
+      "models": "Yalnızca Gemini 4 Hydrogen",
+      "modelPrefixes": [
+        "gemini-4-hydrogen"
+      ]
+    },
+    {
+      "id": "gemini-free-2",
+      "kind": "agy",
+      "plan": "free",
+      "home": "~/.ajans/accounts/gemini-free-2",
+      "maxConcurrent": 1,
+      "enabled": true,
+      "label": "Gemini ücretsiz #2",
+      "tier": "Ücretsiz Google hesabı",
+      "email": "",
+      "models": "Yalnızca Gemini 4 Hydrogen",
+      "modelPrefixes": [
+        "gemini-4-hydrogen"
+      ]
+    },
+    {
+      "id": "gemini-free-3",
+      "kind": "agy",
+      "plan": "free",
+      "home": "~/.ajans/accounts/gemini-free-3",
+      "maxConcurrent": 1,
+      "enabled": false,
+      "label": "Gemini ücretsiz #3 — free-2 ile aynı hesap, kapalı",
+      "tier": "Ücretsiz (free-2 ile aynı Google hesabı)",
+      "email": "",
+      "models": "Yalnızca Gemini 4 Hydrogen",
+      "modelPrefixes": [
+        "gemini-4-hydrogen"
+      ]
+    },
+    {
+      "id": "claude",
+      "kind": "claude_cli",
+      "plan": "subscription",
+      "home": null,
+      "maxConcurrent": 1,
+      "enabled": false,
+      "label": "Operator's own Claude subscription: disabled for the studio (operator order 2026-12-12)"
+    },
+    {
+      "id": "freellm",
+      "kind": "claude_cli",
+      "plan": "gateway",
+      "home": null,
+      "maxConcurrent": 2,
+      "enabled": true,
+      "gateway": {
+        "baseUrl": "http://127.0.0.1:31415",
+        "keyEnv": "FREELLMAPI_KEY",
+        "meterPort": 31416,
+        "app": "FreeLLMAPI",
+        "slots": {
+          "opus": "claude-opus-4-5",
+          "sonnet": "claude-sonnet-4-5",
+          "haiku": "claude-haiku-4-5"
+        }
+      },
+      "label": "FreeLLMAPI free pool via Claude Code CLI (AJANS opens the FreeLLMAPI app in the background when it is closed)"
+    }
+  ],
+  "routing": {
+    "lead": [
+      {
+        "use": "plan:paid",
+        "model": "claude-opus-5-5-high"
+      },
+      {
+        "use": "plan:free",
+        "model": "claude-opus-5-5-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "claude-sonnet-5-5-high"
+      },
+      {
+        "use": "plan:free",
+        "model": "claude-sonnet-5-5-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-pro-orchestrator-neon"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-xhigh"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-xhigh"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "security": [
+      {
+        "use": "plan:paid",
+        "model": "claude-sonnet-5-5-high"
+      },
+      {
+        "use": "plan:free",
+        "model": "claude-sonnet-5-5-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-neon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "designer": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-neon-xhigh"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-xhigh"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-xhigh"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "frontend": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-neon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "backend": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-neon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "qa": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-medium"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-medium"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      }
+    ],
+    "devops": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-medium"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-medium"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      }
+    ],
+    "media": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-high"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-high",
+        "minRemaining": 0.25
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-high",
+        "minRemaining": 0.5
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "claude-sonnet-5-5-high"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "scout": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-high"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-high",
+        "minRemaining": 0.25
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-high",
+        "minRemaining": 0.5
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ],
+    "director": [
+      {
+        "use": "plan:paid",
+        "model": "claude-opus-5-5-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-pro-orchestrator-neon"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      }
+    ],
+    "default": [
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-carbon-high"
+      },
+      {
+        "use": "plan:paid",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "opus"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-high"
+      },
+      {
+        "use": "freellm",
+        "model": "sonnet"
+      },
+      {
+        "use": "plan:free",
+        "model": "gemini-4-hydrogen-medium"
+      }
+    ]
+  },
+  "cooldownSeconds": {
+    "quota": 1800,
+    "claude_limit": 3600,
+    "needs_login": 604800,
+    "model_unavailable": 86400,
+    "error": 90
+  }
+}

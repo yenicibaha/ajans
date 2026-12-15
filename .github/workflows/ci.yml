@@ -1,0 +1,34 @@
+name: AJANS Multi-AI Engine & Security CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    name: Engine Tests, Dashboard Check & Security Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run Multi-AI Engine Unit Tests
+        run: python3 tests/test_multi_ai_engine.py
+
+      - name: Run QA, Security & Zero-Bloat Gatekeeper
+        run: python3 tests/qa_gate.py
+
+      - name: Syntax Check Dashboard Server
+        run: node --check dashboard/server.js
