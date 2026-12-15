@@ -1031,6 +1031,18 @@ class TestMarketingRoles(unittest.TestCase):
                 with open(os.path.join(logdir, "cli-y.log"), "w") as f:
                     f.write("I unifiedOAuth: authenticated successfully (awaiting plan selection)\n")
                 self.assertEqual(account_pool.unpark_signed_in_accounts({"accounts": [acc]}, state_path=st_path), ["p1"])
+        # A login that only failed to refresh (no network, keychain timeout) must not park the account for days.
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(os.path.join(home, ".gemini", "antigravity-cli", "log"))
+            fake = os.path.join(home, "agy")
+            with open(fake, "w") as f:
+                f.write("#!/bin/sh\nprintf 'W token refresh failed due to network error: lookup oauth2.googleapis.com: no such host\\n"
+                        "I Print mode: triggering interactive OAuth\\n' > \"$HOME/.gemini/antigravity-cli/log/cli-x.log\"\nsleep 30\n")
+            os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
+            rc, out, err, needs_login = account_pool.run_agy_guarded([fake], {"HOME": home, "PATH": "/usr/bin:/bin"}, 25)
+            self.assertFalse(needs_login)
+            self.assertEqual(account_pool.classify_failure("agy", err), ("auth_transient", "account"))
+            self.assertEqual(account_pool.cooldown_seconds_for("auth_transient", "", {}), 600)
         gw = {"id": "freellm", "kind": "claude_cli", "plan": "gateway",
               "gateway": {"baseUrl": "http://127.0.0.1:31415", "keyEnv": "X", "meterPort": 31416,
                           "slots": {"opus": "claude-opus-4-5", "sonnet": "claude-sonnet-4-5"}}}

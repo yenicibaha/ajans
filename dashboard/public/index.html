@@ -1342,6 +1342,21 @@
         .catch(() => alert('Dashboard server unreachable'));
     }
 
+    // A non-JSON answer means an old server process is still running (it does not know the endpoint): say so.
+    function jsonOrReason(r) {
+      return r.text().then(t => {
+        try { return JSON.parse(t); } catch (e) {
+          throw new Error(r.status === 404 || r.status === 501
+            ? 'The dashboard server is running older code. Restart it: tmux send-keys -t ajans-dashboard C-c "node dashboard/server.js" Enter'
+            : `Dashboard answered HTTP ${r.status}`);
+        }
+      });
+    }
+    function serverErrorText(e) {
+      return e && e.message && !/Failed to fetch|NetworkError|Load failed/i.test(e.message)
+        ? e.message : 'Dashboard server unreachable (is it running on port 3333?)';
+    }
+
     let acctNoticeUntil = 0;
     function acctNotice(text) {
       acctNoticeUntil = Date.now() + 8000;
@@ -1356,9 +1371,9 @@
         : `Open a Terminal window to sign in to ${id} again? Its current login is parked (not revoked) so you can pick a different Google account.`;
       if (!confirm(msg)) return;
       fetch('/api/accounts/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-        .then(r => r.json())
+        .then(jsonOrReason)
         .then(d => acctNotice(d.success ? `🔐 Terminal opened for ${id}` : `⚠️ ${d.error || 'Sign-in failed to start'}`))
-        .catch(() => acctNotice('⚠️ Dashboard server unreachable'));
+        .catch(e => acctNotice('⚠️ ' + serverErrorText(e)));
     }
 
     // Lists with buttons are rebuilt on every state poll (~1.5 s). Replacing a button between mousedown and mouseup
@@ -1388,7 +1403,7 @@
     const openRouteAdd = new Set();
     function accountEdit(payload) {
       return fetch('/api/accounts/edit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-        .then(r => r.json())
+        .then(jsonOrReason)
         .then(d => {
           if (d.accountPool) {
             renderAccounts(d.accountPool);
@@ -1398,17 +1413,18 @@
           if (d.error) acctNotice('⚠️ ' + d.error);
           return d;
         })
-        .catch(() => { acctNotice('⚠️ Dashboard server unreachable'); return {}; });
+        .catch(e => { acctNotice('⚠️ ' + serverErrorText(e)); return {}; });
     }
     function addGeminiAccount(kind) {
       accountEdit({ op: 'add', kind }).then(d => {
         if (!d.ok) return;
         const id = d.account.id;
         document.getElementById('acct-add').classList.remove('open');
-        acctNotice(`➕ ${id} added (disabled). Sign in, then press ▶ Enable.`);
+        acctNotice(`➕ ${id} added. Sign in with a Google account that is not in the pool yet; it turns on by itself.`);
         if (confirm(`${id} was added. Open a Terminal window now to sign in with the Google account for it?`)) {
           fetch('/api/accounts/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-            .then(r => r.json()).then(x => acctNotice(x.success ? `🔐 Terminal opened for ${id}. Press ▶ Enable after signing in.` : `⚠️ ${x.error}`));
+            .then(jsonOrReason).then(x => acctNotice(x.success ? `🔐 Terminal opened for ${id}. It turns on by itself after you sign in.` : `⚠️ ${x.error}`))
+            .catch(e => acctNotice('⚠️ ' + serverErrorText(e)));
         }
       });
     }
@@ -1512,7 +1528,7 @@
         list.innerHTML = '<div class="acct-empty">Run <code>python3 engine/account_pool.py setup</code></div>';
         return;
       }
-      const reasonText = { quota: 'quota exhausted', claude_limit: 'usage limit reached', needs_login: 'sign-in needed', model_unavailable: 'model unavailable', error: 'retrying after error' };
+      const reasonText = { quota: 'quota exhausted', claude_limit: 'usage limit reached', needs_login: 'sign-in needed', auth_transient: 'sign-in refresh failed (network), retrying soon', model_unavailable: 'model unavailable', error: 'retrying after error' };
       let ready = 0;
       const acctHtml = pool.accounts.map(a => {
         if ((a.state === 'ready' || a.state === 'working' || a.state === 'partial') && !(a.duplicateOf || []).length) ready++;

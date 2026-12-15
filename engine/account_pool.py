@@ -63,6 +63,7 @@ DEFAULT_COOLDOWNS = {
     "quota": 1800,             # agy model quota exhausted
     "claude_limit": 3600,      # Claude subscription usage window exhausted
     "needs_login": 7 * 86400,  # profile not signed in: parked until `login <id>` clears it (each try opens a browser sign-in)
+    "auth_transient": 600,     # sign-in refresh failed on a network or keychain hiccup: retry soon, do not park
     "model_unavailable": 86400,
     "error": 90,               # transient CLI failure
 }
@@ -734,6 +735,8 @@ _RETRY_RE = re.compile(r"(?:retry|reset|try again)[^0-9]{0,24}(\d+)\s*(s|sec|sec
 def classify_failure(kind, text):
     """Map CLI stderr/stdout to (reason, cooldown_scope) where scope is 'model' | 'account' | None."""
     t = (text or "").lower()
+    if "could not refresh its sign-in" in t:
+        return "auth_transient", "account"
     if any(k in t for k in ("please sign in", "not signed in", "not logged in", "login required", "unauthenticated", "authentication failed", "invalid api key", "run /login")):
         return "needs_login", "account"
     if kind == "claude_cli" and any(k in t for k in ("usage limit", "rate limit", "limit reached", "overloaded", "429")):
@@ -795,29 +798,46 @@ def parse_claude_usage(raw_stdout):
 
 AGY_AUTH_MARKERS = ("Print mode: triggering interactive OAuth", "consumerOAuth: starting OAuth flow")
 AGY_NOT_LOGGED_IN = "AJANS: agy is not logged in for this account (it tried to open a Google sign-in page). Run: python3 engine/account_pool.py login"
+# agy also falls back to the browser sign-in when a valid login merely could not be refreshed: no network (DNS) or a
+# keychain read that timed out. Those must not park the account for days.
+AGY_TRANSIENT_AUTH_MARKERS = ("token refresh failed due to network error", "keyringAuth: timed out")
+AGY_AUTH_TRANSIENT = "AJANS: agy could not refresh its sign-in (network or keychain hiccup); the login itself is fine, retrying later."
 
 
 def _agy_log_dir(env):
     return os.path.join(env.get("HOME") or REAL_HOME, ".gemini", "antigravity-cli", "log")
 
 
-def _agy_wants_browser_login(env, since):
-    """True when an agy run started at/after `since` (same HOME) fell back to the interactive browser OAuth."""
+def _agy_auth_fallback(env, since):
+    """Why an agy run started at/after `since` (same HOME) fell back to the browser OAuth.
+
+    Returns None (it did not), "transient" (the saved login could not be refreshed: network or keychain hiccup)
+    or "needs_login" (there is no usable login)."""
     d = _agy_log_dir(env)
     try:
         logs = [os.path.join(d, f) for f in os.listdir(d) if f.startswith("cli-") and f.endswith(".log")]
     except OSError:
-        return False
+        return None
+    verdict = None
     for f in logs:
         try:
             if os.path.getmtime(f) < since - 2:
                 continue
             with open(f, "r", encoding="utf-8", errors="ignore") as fh:
-                if any(m in fh.read(400_000) for m in AGY_AUTH_MARKERS):
-                    return True
+                text = fh.read(400_000)
         except OSError:
             continue
-    return False
+        if any(m in text for m in AGY_AUTH_MARKERS):
+            if any(m in text for m in AGY_TRANSIENT_AUTH_MARKERS):
+                verdict = verdict or "transient"
+            else:
+                return "needs_login"
+    return verdict
+
+
+def _agy_wants_browser_login(env, since):
+    """True when an agy run started at/after `since` (same HOME) fell back to the interactive browser OAuth."""
+    return _agy_auth_fallback(env, since) is not None
 
 
 def run_agy_guarded(cmd, env, timeout, cwd=None):
@@ -831,13 +851,15 @@ def run_agy_guarded(cmd, env, timeout, cwd=None):
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
                                 text=True, start_new_session=True)
         needs_login = False
+        fallback = None
         while True:
             try:
                 proc.wait(timeout=2)
                 break
             except subprocess.TimeoutExpired:
                 pass
-            if _agy_wants_browser_login(env, start):
+            fallback = _agy_auth_fallback(env, start)
+            if fallback:
                 needs_login = True
             if needs_login or time.time() - start > timeout:
                 try:
@@ -854,12 +876,17 @@ def run_agy_guarded(cmd, env, timeout, cwd=None):
         out.seek(0)
         err.seek(0)
         stdout, stderr = out.read(), err.read()
-    if needs_login or (proc.returncode and _agy_wants_browser_login(env, start)):
+    if not needs_login and proc.returncode:
+        fallback = _agy_auth_fallback(env, start)
+    if fallback == "transient":
+        return proc.returncode or 1, stdout, (stderr + "\n" + AGY_AUTH_TRANSIENT).strip(), False
+    if fallback == "needs_login":
         return proc.returncode or 1, stdout, (stderr + "\n" + AGY_NOT_LOGGED_IN).strip(), True
     return proc.returncode, stdout, stderr, False
 
 
-AGY_LOGIN_OK_MARKERS = ("unifiedOAuth: authenticated successfully", "Experiments refreshed after login")
+# "OAuth: authenticated successfully as <email>" also covers "unifiedOAuth: ..." and logins restored from the keychain.
+AGY_LOGIN_OK_MARKERS = ("OAuth: authenticated successfully", "Experiments refreshed after login")
 
 
 def _agy_logged_in_since(env, since):
@@ -976,8 +1003,11 @@ def fetch_quota(account):
         return None
     if account["kind"] == "agy":
         try:
-            _, stdout, _, needs_login = run_agy_guarded(cmd, env, 60, cwd=PROJECT_ROOT)
+            _, stdout, stderr, needs_login = run_agy_guarded(cmd, env, 60, cwd=PROJECT_ROOT)
         except Exception:
+            return None
+        if AGY_AUTH_TRANSIENT in (stderr or ""):
+            set_cooldown(account["id"], None, "auth_transient", cooldown_seconds_for("auth_transient", ""))
             return None
         if needs_login:
             set_cooldown(account["id"], None, "needs_login", cooldown_seconds_for("needs_login", ""))

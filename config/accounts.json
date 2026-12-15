@@ -71,6 +71,38 @@
       ]
     },
     {
+      "id": "gemini-free-4",
+      "kind": "agy",
+      "plan": "free",
+      "home": "~/.ajans/accounts/gemini-free-4",
+      "maxConcurrent": 1,
+      "enabled": false,
+      "pendingLogin": true,
+      "label": "Free Google account #4",
+      "tier": "Free Google account",
+      "email": "",
+      "models": "Gemini 4 Hydrogen only",
+      "modelPrefixes": [
+        "gemini-4-hydrogen"
+      ]
+    },
+    {
+      "id": "gemini-free-5",
+      "kind": "agy",
+      "plan": "free",
+      "home": "~/.ajans/accounts/gemini-free-5",
+      "maxConcurrent": 1,
+      "enabled": false,
+      "pendingLogin": true,
+      "label": "Free Google account #5",
+      "tier": "Free Google account",
+      "email": "",
+      "models": "Gemini 4 Hydrogen only",
+      "modelPrefixes": [
+        "gemini-4-hydrogen"
+      ]
+    },
+    {
       "id": "claude",
       "kind": "claude_cli",
       "plan": "subscription",
@@ -408,6 +440,7 @@
     "quota": 1800,
     "claude_limit": 3600,
     "needs_login": 604800,
+    "auth_transient": 600,
     "model_unavailable": 86400,
     "error": 90
   }
