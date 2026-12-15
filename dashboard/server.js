@@ -1392,15 +1392,27 @@ function getAccountPoolStateSync() {
   }
 
   const quota = st.quota || {};
-  // Duplicate Google logins share identical Gemini reset timestamps.
+  const emailOf = a => String((a && a.email) || (st.emails || {})[a && a.id] || '').toLowerCase();
+  const cfgById = Object.fromEntries(cfg.accounts.map(a => [a.id, a]));
+  // Without a known email, duplicate Google logins show up as identical Gemini reset timestamps (to the second;
+  // two new accounts first used in the same minute must not match). Two profiles with different known emails are
+  // never duplicates.
   const sigOf = q => {
     const g = q && q.groups && q.groups.gemini;
-    return g ? Object.keys(g).sort().map(w => `${w}:${String(g[w].resetAt || '').slice(0, 16)}`).join('|') : '';
+    return g ? Object.keys(g).sort().map(w => `${w}:${String(g[w].resetAt || '')}`).join('|') : '';
   };
   const sigs = {};
-  for (const [aid, q] of Object.entries(quota)) { const sg = sigOf(q); if (sg) (sigs[sg] = sigs[sg] || []).push(aid); }
+  for (const [aid, q] of Object.entries(quota)) {
+    const acc = cfgById[aid];
+    if (!acc || acc.enabled === false) continue;
+    const sg = sigOf(q); if (sg && /\d{2}:\d{2}:\d{2}/.test(sg)) (sigs[sg] = sigs[sg] || []).push(aid);
+  }
   const dupOf = {};
-  for (const ids of Object.values(sigs)) if (ids.length > 1) ids.forEach(id => { dupOf[id] = ids.filter(x => x !== id); });
+  for (const ids of Object.values(sigs)) if (ids.length > 1) ids.forEach(id => {
+    const mine = emailOf(cfgById[id]);
+    const others = ids.filter(x => x !== id && !(mine && emailOf(cfgById[x]) && emailOf(cfgById[x]) !== mine));
+    if (others.length) dupOf[id] = others;
+  });
   // Same signed-in Google email on two enabled profiles = one account counted twice.
   const byEmail = {};
   for (const a of cfg.accounts) {

@@ -1599,7 +1599,7 @@
           return activeSet.has(x.role) ? `<span class="on">● ${nm}</span>` : `<b>${nm}</b>`;
         }).join(', ');
         const usersHtml = (users || backups) ? `<div class="acct-users">${users ? 'Used by: ' + users : 'Backup only'}${backups > 0 ? ` <span title="${escHtml((a.assigned || []).filter(x => !shown.includes(x)).map(x => ROLE_NAMES[x.role] || x.role).join(', '))}">· backup for ${backups}</span>` : ''}</div>` : '';
-        const dupHtml = (a.duplicateOf || []).length ? `<div class="acct-dup">⚠ Same Google account as ${escHtml(a.duplicateOf.join(', '))} — re-run login with a different account</div>` : '';
+        const dupHtml = (a.duplicateOf || []).length ? `<div class="acct-dup">⚠ Same Google account as ${escHtml(a.duplicateOf.map(id => { const o = (pool.accounts || []).find(x => x.id === id); return o && o.email ? `${id} (${o.email})` : id; }).join(', '))}: sign in to one of them with a different Google account</div>` : '';
         return `<div class="acct-row" title="${escHtml(a.label)}">
           <div class="acct-top">
             <span class="acct-dot ${a.state}"></span>
