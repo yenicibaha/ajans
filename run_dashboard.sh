@@ -22,7 +22,7 @@ fi
 # 2. Node.js Dashboard Sunucusunu Kalıcı Tmux Daemon Olarak Başlat
 cd "$PROJECT_DIR"
 if command -v tmux >/dev/null 2>&1; then
-    tmux new-session -d -s "ajans-dashboard" -c "$PROJECT_DIR" "node dashboard/server.js > dashboard.log 2>&1"
+    tmux new-session -d -s "ajans-dashboard" -c "$PROJECT_DIR" 'while true; do node dashboard/server.js >> dashboard.log 2>&1; echo "[$(date)] dashboard exited with $?, restarting" >> dashboard.log; sleep 2; done'
     sleep 0.5
     SERVER_PID=$(lsof -tiTCP:$PORT -sTCP:LISTEN 2>/dev/null | head -n 1 || echo "tmux")
 else

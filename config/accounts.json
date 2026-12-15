@@ -103,6 +103,22 @@
       ]
     },
     {
+      "id": "gemini-free-6",
+      "kind": "agy",
+      "plan": "free",
+      "home": "~/.ajans/accounts/gemini-free-6",
+      "maxConcurrent": 1,
+      "enabled": false,
+      "pendingLogin": true,
+      "label": "Free Google account #6",
+      "tier": "Free Google account",
+      "email": "",
+      "models": "Gemini 4 Hydrogen only",
+      "modelPrefixes": [
+        "gemini-4-hydrogen"
+      ]
+    },
+    {
       "id": "claude",
       "kind": "claude_cli",
       "plan": "subscription",

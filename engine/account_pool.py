@@ -1063,6 +1063,53 @@ def refresh_quotas(max_age=180, cfg=None, state_path=None):
     return results
 
 
+def recheck_account(account_id, config_path=None, state_path=None):
+    """Re-check one account now (dashboard refresh button): activate it if it was just signed in, unpark it if it
+    signed in again, then fetch its live quota and signed-in email. A never-signed-in profile is not probed (each
+    probe would open a Google sign-in page in the browser)."""
+    try:
+        activate_signed_in_accounts(config_path=config_path)
+    except Exception:
+        pass
+    cfg = load_config(config_path)
+    unpark_signed_in_accounts(cfg, state_path=state_path)
+    a = next((x for x in cfg.get("accounts", []) if x.get("id") == account_id), None)
+    if not a:
+        raise ValueError(f"Unknown account '{account_id}'")
+    out = {"ok": True, "id": account_id, "enabled": bool(a.get("enabled", True)), "signedIn": None, "email": "", "quota": False}
+    if is_gateway(a):
+        out["signedIn"] = gateway_up(a)
+        out["message"] = "FreeLLMAPI is reachable" if out["signedIn"] else "FreeLLMAPI is not reachable"
+        return out
+    email = agy_profile_email(a) if a.get("kind") == "agy" else ""
+    if a.get("pendingLogin") and not email:
+        out["signedIn"] = False
+        out["message"] = ("Not signed in yet. Press Login, finish the sign-in in Terminal (pick the plan if agy asks), "
+                          "then type /exit there.")
+        return out
+    # The operator asked for a fresh check: drop a parked sign-in state and probe once (guarded: a logged-out
+    # profile is stopped at once and parked again).
+    clear_cooldowns(account_id, state_path=state_path)
+    groups = fetch_quota(a)
+    email = (agy_profile_email(a) if a.get("kind") == "agy" else "") or email
+    st = read_state(state_path)
+    with _locked_state(state_path) as s2:
+        if email:
+            s2.setdefault("emails", {})[account_id] = email
+        if groups:
+            s2.setdefault("quota", {})[account_id] = {"fetchedAt": time.time(), "groups": groups}
+    out.update(email=email, quota=bool(groups), signedIn=not account_needs_login(st, account_id))
+    if a.get("pendingLogin") == "duplicate":
+        out["message"] = "This Google account is already in the pool; sign in with a different one."
+    elif not out["signedIn"]:
+        out["message"] = "Not signed in: press Login."
+    elif groups:
+        out["message"] = "Quota and sign-in refreshed."
+    else:
+        out["message"] = "Signed in, but the quota did not answer (network or keychain); it is retried automatically."
+    return out
+
+
 def detect_duplicate_accounts(state):
     """Two agy profiles with identical Gemini reset timestamps are the same Google account."""
     sigs = {}
@@ -1251,6 +1298,10 @@ def _edit_cmd(cmd, argv):
         print(json.dumps({"ok": True, "account": acc}))
         return 0
 
+    if cmd == "recheck":
+        print(json.dumps(recheck_account(argv[2])))
+        return 0
+
     if cmd in ("enable", "disable"):
         acc = set_account_enabled(argv[2], cmd == "enable")
         print(json.dumps({"ok": True, "account": acc}))
@@ -1273,7 +1324,7 @@ def main(argv):
     cmd = argv[1] if len(argv) > 1 else "status"
     cfg = load_config()
 
-    if cmd in ("add", "enable", "disable", "route"):
+    if cmd in ("add", "enable", "disable", "route", "recheck"):
         try:
             return _edit_cmd(cmd, argv)
         except (ValueError, IndexError, KeyError) as e:
@@ -1326,12 +1377,21 @@ def main(argv):
             print("   Type /logout inside the CLI first, then sign in with the account you want.")
         elif a["kind"] == "claude_cli":
             print("   Type /login inside Claude Code and choose 'Claude account with subscription'.")
-        print("   When you are signed in, exit the CLI (Ctrl+C or /exit).\n")
+        print("   After the browser says you are signed in, come back to THIS window: if agy asks for a plan, pick it and")
+        print("   wait for its prompt. Then type /exit. Keep this window open until AJANS prints the result.\n")
         if "--then-refresh" in argv:
             # Run the CLI as a child so quota and cooldowns refresh right after sign-in.
             subprocess.call([binp], env=env)
             clear_cooldowns(a["id"])
-            refresh_quotas(max_age=0, cfg=cfg)
+            try:
+                act = activate_signed_in_accounts()
+                if a["id"] in act["enabled"]:
+                    print(f"\n▶ {a['id']} is now enabled and joins the pool.")
+                elif a["id"] in act["duplicate"]:
+                    print(f"\n⚠️ {a['id']} uses the same Google account as {act['duplicate'][a['id']]}; it stays disabled.")
+            except Exception:
+                pass
+            refresh_quotas(max_age=0)
             ok, msg = _verify_account(a) if a["kind"] == "agy" else (True, "signed in")
             print(f"\n{'✅' if ok else '❌'} {a['id']}: {msg}")
             print("You can close this window.")

@@ -2455,11 +2455,11 @@ const server = http.createServer((req, res) => {
       const tok = v => /^[A-Za-z0-9._:/-]{1,80}$/.test(String(v));
       let args;
       if (p.op === 'add' && ['free', 'pro', 'plus'].includes(p.kind)) args = ['add', p.kind];
-      else if ((p.op === 'enable' || p.op === 'disable') && tok(p.id)) args = [p.op, p.id];
+      else if ((p.op === 'enable' || p.op === 'disable' || p.op === 'recheck') && tok(p.id)) args = [p.op, p.id];
       else if (p.op === 'route' && tok(p.role) && ['up', 'down', 'remove'].includes(p.action) && Number.isInteger(p.index)) args = ['route', p.role, p.action, String(p.index)];
       else if (p.op === 'route' && tok(p.role) && p.action === 'add' && tok(p.use) && tok(p.model)) args = ['route', p.role, 'add', p.use, p.model].concat(Number.isInteger(p.index) ? [String(p.index)] : []);
       else return send(400, { error: 'Unsupported change' });
-      execFile('python3', [path.join(PROJECT_DIR, 'engine', 'account_pool.py'), ...args], { cwd: PROJECT_DIR, timeout: 20000 }, (err, stdout) => {
+      execFile('python3', [path.join(PROJECT_DIR, 'engine', 'account_pool.py'), ...args], { cwd: PROJECT_DIR, timeout: p.op === 'recheck' ? 90000 : 20000 }, (err, stdout) => {
         let out = {};
         try { out = JSON.parse(String(stdout).trim().split('\n').pop()); } catch (e) { out = { ok: false, error: (err && err.message) || 'No answer' }; }
         if (!out.ok) return send(400, { error: out.error || 'Change failed' });
