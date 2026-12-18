@@ -840,12 +840,54 @@ def _agy_wants_browser_login(env, since):
     return _agy_auth_fallback(env, since) is not None
 
 
+# Every browser sign-in fallback opens a Google tab in the owner's browser. While the Mac sleeps (Power Nap dark
+# wakes) the network is down, the login refresh fails and agy opens a tab each time. Guard both ways:
+# skip agy when Google's OAuth host is unreachable, and allow at most AGY_LOGIN_TAB_LIMIT fallbacks per window.
+AGY_LOGIN_TAB_LIMIT = int(os.environ.get("AGY_LOGIN_TAB_LIMIT", "3"))
+AGY_LOGIN_TAB_WINDOW = int(os.environ.get("AGY_LOGIN_TAB_WINDOW", "3600"))
+AGY_LOGIN_TABS_PATH = os.path.join(PROJECT_ROOT, "collaboration", "metrics", "agy_login_tabs.json")
+AGY_PAUSED_OFFLINE = "AJANS: network unreachable (Mac asleep or offline); agy not started so no sign-in tab opens. Retrying later."
+AGY_PAUSED_TAB_LIMIT = "AJANS: sign-in tab limit reached for this hour; agy paused so no more Google tabs open. Retrying later."
+
+
+def _network_up(host="oauth2.googleapis.com", port=443, timeout=3.0):
+    import socket
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _login_tab_times():
+    try:
+        with open(AGY_LOGIN_TABS_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return [t for t in data if isinstance(t, (int, float)) and t > time.time() - AGY_LOGIN_TAB_WINDOW]
+    except (OSError, ValueError):
+        return []
+
+
+def _record_login_tab():
+    times = _login_tab_times() + [time.time()]
+    try:
+        os.makedirs(os.path.dirname(AGY_LOGIN_TABS_PATH), exist_ok=True)
+        with open(AGY_LOGIN_TABS_PATH, "w", encoding="utf-8") as fh:
+            json.dump(times, fh)
+    except OSError:
+        pass
+
+
 def run_agy_guarded(cmd, env, timeout, cwd=None):
     """Run an agy command; stop it as soon as it falls back to the browser sign-in.
 
     A logged-out agy profile opens accounts.google.com in the browser on every non-interactive call and then waits
     forever. Returns (returncode, stdout, stderr, needs_login)."""
     import tempfile
+    if len(_login_tab_times()) >= AGY_LOGIN_TAB_LIMIT:
+        return 1, "", AGY_PAUSED_TAB_LIMIT + "\n" + AGY_AUTH_TRANSIENT, False
+    if not _network_up():
+        return 1, "", AGY_PAUSED_OFFLINE + "\n" + AGY_AUTH_TRANSIENT, False
     start = time.time()
     with tempfile.TemporaryFile("w+") as out, tempfile.TemporaryFile("w+") as err:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=out, stderr=err, stdin=subprocess.DEVNULL,
@@ -878,6 +920,8 @@ def run_agy_guarded(cmd, env, timeout, cwd=None):
         stdout, stderr = out.read(), err.read()
     if not needs_login and proc.returncode:
         fallback = _agy_auth_fallback(env, start)
+    if fallback:
+        _record_login_tab()
     if fallback == "transient":
         return proc.returncode or 1, stdout, (stderr + "\n" + AGY_AUTH_TRANSIENT).strip(), False
     if fallback == "needs_login":
