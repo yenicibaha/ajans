@@ -27,7 +27,7 @@ swap the `home` values in `config/accounts.json` so the paid account is the one 
 
 ## How it behaves
 
-- **Rotation:** inside `plan:free`, the least-busy, least-recently-used account goes first.
+- **Earliest-weekly-reset priority:** accounts whose weekly quota resets soonest (`weekly.resetAt`) are consumed first so expiring weekly quota is used before later-resetting accounts; ties break by least in-flight and least recently used.
 - **Shared cooldowns:** a quota error cools down that account+model for every worker
   (`collaboration/metrics/account_pool_state.json`); a login or Claude usage-limit error cools down the whole account.
 - **No wasted work:** if every account is cooling down, the task is requeued until the first one frees up — no rollback, no ERROR.

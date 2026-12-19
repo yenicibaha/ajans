@@ -1316,6 +1316,88 @@ class TestMarketingRoles(unittest.TestCase):
         self.assertIn("Reels Studio", mob)
         self.assertNotIn("T1 Firefly Video", mob)
 
+    def test_earliest_weekly_quota_reset_accounts_prioritized_in_order(self):
+        from datetime import datetime, timezone
+        from unittest import mock
+
+        now = time.time()
+        iso = lambda dt_s: datetime.fromtimestamp(now + dt_s, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+        mk_q = lambda rem_w, rst_s, rem_5h=0.9, fetched_offset=-60: {
+            "fetchedAt": now + fetched_offset,
+            "groups": {
+                "gemini": {
+                    "weekly": {"remaining": rem_w, "resetAt": iso(rst_s)},
+                    "5h": {"remaining": rem_5h, "resetAt": iso(7200)},
+                }
+            },
+        }
+        cfg = {
+            "accounts": [
+                {"id": "paid-late", "kind": "agy", "plan": "paid", "maxConcurrent": 3, "enabled": True},
+                {"id": "paid-soon", "kind": "agy", "plan": "paid", "maxConcurrent": 2, "enabled": True},
+                {"id": "free-mid", "kind": "agy", "plan": "free", "maxConcurrent": 1, "enabled": True,
+                 "modelPrefixes": ["gemini-helium", "gemini-4-hydrogen"]},
+                {"id": "free-soonest", "kind": "agy", "plan": "free", "maxConcurrent": 1, "enabled": True,
+                 "modelPrefixes": ["gemini-helium", "gemini-4-hydrogen"]},
+                {"id": "free-empty", "kind": "agy", "plan": "free", "maxConcurrent": 1, "enabled": True,
+                 "modelPrefixes": ["gemini-helium", "gemini-4-hydrogen"]},
+                {"id": "freellm", "kind": "claude_cli", "plan": "gateway", "maxConcurrent": 2, "enabled": True,
+                 "gateway": {"baseUrl": "http://127.0.0.1:31415", "keyEnv": "FREELLMAPI_KEY"}},
+            ],
+            "routing": {
+                "backend": [
+                    {"use": "plan:paid", "model": "gemini-pro-orchestrator-neon"},
+                    {"use": "plan:paid", "model": "gemini-helium-high"},
+                    {"use": "freellm", "model": "opus"},
+                    {"use": "plan:free", "model": "gemini-helium-high"},
+                ],
+                "lead": [
+                    {"use": "plan:paid", "model": "gemini-pro-orchestrator-neon"},
+                    {"use": "plan:free", "model": "gemini-helium-xhigh"},
+                ],
+            },
+        }
+        state = {
+            "inflight": {},
+            "lastUsed": {},
+            "cooldowns": {},
+            "quota": {
+                "paid-late": mk_q(0.85, 5 * 86400, rem_5h=1.0),       # resets in 5 days
+                "paid-soon": mk_q(0.25, 1.5 * 86400, rem_5h=0.5),     # resets in 1.5 days
+                "free-mid": mk_q(0.40, 3 * 86400, rem_5h=0.9),        # resets in 3 days
+                "free-soonest": mk_q(0.15, 6 * 3600, rem_5h=0.4),     # resets in 6 hours (soonest!)
+                "free-empty": mk_q(0.0, 2 * 3600, rem_5h=1.0),        # 0% left -> skipped until reset
+            },
+        }
+
+        with mock.patch.object(account_pool, "gateway_up", return_value=True):
+            # 1. Standard effort: strict earliest-weekly-reset order across all usable accounts, gateway last
+            std = account_pool.plan_candidates("backend", cfg=cfg, state=state, effort="standard")
+            lead_ids = [c["account"]["id"] for c in std[:5]]
+            self.assertNotIn("free-empty", [c["account"]["id"] for c in std])
+            self.assertEqual(lead_ids, ["free-soonest", "paid-soon", "free-mid", "paid-late", "freellm"])
+
+            # 2. Heavy effort (Leo): keeps paid tier first, ordered by earliest weekly reset within each tier
+            heavy = account_pool.plan_candidates("lead", cfg=cfg, state=state, effort="heavy")
+            self.assertEqual([c["account"]["id"] for c in heavy], ["paid-soon", "paid-late", "free-soonest", "free-mid"])
+
+            # 3. claim_candidate respects earliest-weekly-reset order (does NOT jump to paid-late prio=0)
+            with tempfile.TemporaryDirectory() as tmp:
+                sp = os.path.join(tmp, "state.json")
+                with open(sp, "w", encoding="utf-8") as f:
+                    json.dump(state, f)
+                first_claim = account_pool.claim_candidate(std, state_path=sp)
+                self.assertEqual(first_claim["account"]["id"], "free-soonest")
+                # free-soonest (maxConcurrent=1) is now saturated -> next claim goes to paid-soon (1.5d)
+                second_claim = account_pool.claim_candidate(std, state_path=sp)
+                self.assertEqual(second_claim["account"]["id"], "paid-soon")
+
+            # 4. Once free-empty's reset moment passes (fetchedAt < resetAt <= now), it unblocks at end of 7-day cycle
+            state["quota"]["free-empty"] = mk_q(0.0, -30, rem_5h=1.0, fetched_offset=-300)
+            after_reset = account_pool.plan_candidates("lead", cfg=cfg, state=state, effort="heavy")
+            free_order = [c["account"]["id"] for c in after_reset if c["account"]["plan"] == "free"]
+            self.assertEqual(free_order, ["free-soonest", "free-mid", "free-empty"])
+
 
 if __name__ == "__main__":
     print("🧪 Running AJANS Multi-AI Engine Unit Tests...")

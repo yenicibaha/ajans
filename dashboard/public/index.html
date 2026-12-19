@@ -1639,8 +1639,38 @@
         return;
       }
       const reasonText = { quota: 'quota exhausted', claude_limit: 'usage limit reached', needs_login: 'sign-in needed', auth_transient: 'sign-in refresh failed (network), retrying soon', model_unavailable: 'model unavailable', error: 'retrying after error' };
+      const nowMs = Date.now();
+      const weeklyMeta = a => {
+        const g = (a.quota && a.quota.groups && (a.quota.groups.gemini || a.quota.groups.claude)) || null;
+        const w = g && g.weekly;
+        const ts = w && w.resetAt ? new Date(w.resetAt).getTime() : Infinity;
+        const rem = w && typeof w.remaining === 'number' ? w.remaining : null;
+        const usable = ['ready', 'working', 'partial'].includes(a.state) && !(a.duplicateOf || []).length && a.plan !== 'gateway' && (rem === null || rem >= 0.02);
+        return { ts: Number.isFinite(ts) ? ts : Infinity, rem, usable };
+      };
+      const sortedAccounts = [...pool.accounts].sort((a, b) => {
+        const ma = weeklyMeta(a), mb = weeklyMeta(b);
+        const rank = (x, m) => x.state === 'disabled' ? 4 : (x.plan === 'gateway' ? 2 : (m.usable ? 0 : 1));
+        const ra = rank(a, ma), rb = rank(b, mb);
+        if (ra !== rb) return ra - rb;
+        if (ma.ts !== mb.ts) return ma.ts - mb.ts;
+        return 0;
+      });
+      const priorityRank = {};
+      let pIdx = 1;
+      sortedAccounts.forEach(a => {
+        const m = weeklyMeta(a);
+        if (m.usable) priorityRank[a.id] = pIdx++;
+      });
+      const chainEl = document.getElementById('acct-chain');
+      if (chainEl) {
+        const orderedIds = sortedAccounts.filter(a => priorityRank[a.id]).map(a => `#${priorityRank[a.id]} ${a.id}`);
+        chainEl.innerHTML = orderedIds.length
+          ? `<span title="Accounts whose weekly quota resets soonest are consumed first">⚡ Weekly reset priority: <b>${escHtml(orderedIds.join(' → '))}</b></span>`
+          : '';
+      }
       let ready = 0;
-      const acctHtml = pool.accounts.map(a => {
+      const acctHtml = sortedAccounts.map(a => {
         if ((a.state === 'ready' || a.state === 'working' || a.state === 'partial') && !(a.duplicateOf || []).length) ready++;
         let stateTxt = 'Ready', cls = '';
         const roles = a.roles.map(r => ROLE_NAMES[r] || r).join(', ');
@@ -1706,6 +1736,7 @@
           <div class="acct-top">
             <span class="acct-dot ${a.state}"></span>
             <span class="acct-name">${ACCT_ICONS[a.kind] || '•'} ${escHtml(a.id)}</span>
+            ${priorityRank[a.id] ? `<span class="acct-plan paid" style="background:rgba(52,211,153,0.16); color:#34d399; border:1px solid rgba(52,211,153,0.35);" title="Priority #${priorityRank[a.id]} (earliest weekly quota reset first)">#${priorityRank[a.id]}</span>` : ''}
             <span class="acct-slots" title="${a.inflight}/${a.maxConcurrent} parallel calls">${slots}</span>
             <span class="acct-plan ${escHtml(a.plan)}">${escHtml(a.plan)}</span>
             <button class="acct-login" onclick="recheckAccount('${escHtml(a.id)}', this)" title="Check ${escHtml(a.id)} again now: sign-in, email and quota">⟳ Check</button>

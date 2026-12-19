@@ -406,18 +406,26 @@ def mark_start(account_id, state_path=None):
 def claim_candidate(candidates, state_path=None):
     """
     Atomically pick the best candidate using LIVE in-flight counts and mark it started.
-    Prevents workers that start in the same second from all piling onto one account.
-    Order: unsaturated first, then rule priority, then fewest in-flight, then least recently used.
+    Preserves `plan_candidates` order (earliest weekly quota reset first) up to maxConcurrent,
+    and spreads simultaneous workers across idle accounts when weekly reset times tie or are unknown.
     """
     if not candidates:
         return None
     with _locked_state(state_path) as st:
-        def key(c):
+        now = time.time()
+
+        def key(pair):
+            idx, c = pair
             aid = c["account"]["id"]
             infl = len(st["inflight"].get(aid, {}))
             sat = infl >= int(c["account"].get("maxConcurrent", 1))
-            return (sat, c.get("prio", 0), infl, st["lastUsed"].get(aid, 0))
-        best = min(candidates, key=key)
+            w_rst = c.get("weeklyResetTs")
+            if w_rst is None:
+                w_rst = weekly_reset_ts(st, aid, c.get("model"), now=now)
+            tier = c.get("tier", c.get("prio", 0))
+            return (sat, tier, w_rst, infl, st["lastUsed"].get(aid, 0), idx)
+
+        _, best = min(enumerate(candidates), key=key)
         aid = best["account"]["id"]
         st["inflight"].setdefault(aid, {})[str(os.getpid())] = time.time()
         st["lastUsed"][aid] = time.time()
@@ -602,13 +610,73 @@ def model_group(model):
     return "gemini"
 
 
-def quota_remaining(state, account_id, model):
-    """Lowest remaining fraction across the model's quota buckets, or None when unknown/stale."""
-    q = state.get("quota", {}).get(account_id)
-    if not q or time.time() - q.get("fetchedAt", 0) > QUOTA_FRESH_SECONDS:
+def _parse_iso_ts(val):
+    if not val or not isinstance(val, str):
         return None
+    try:
+        from datetime import datetime
+        return datetime.fromisoformat(val.strip().replace("Z", "+00:00")).timestamp()
+    except Exception:
+        return None
+
+
+def _effective_bucket_remaining(bucket, fetched_at, now):
+    if not isinstance(bucket, dict):
+        return None
+    rem = bucket.get("remaining")
+    if not isinstance(rem, (int, float)):
+        return None
+    rst = _parse_iso_ts(bucket.get("resetAt"))
+    # If the recorded reset timestamp was in the future when fetched and has now passed, the bucket has reset to 100%.
+    if rst is not None and fetched_at and fetched_at < rst <= now:
+        return 1.0
+    return float(rem)
+
+
+def weekly_reset_ts(state, account_id, model, now=None):
+    """Unix timestamp when the account's weekly quota for `model` resets next
+    (smaller = resets sooner = higher priority), or float('inf') when unknown/gateway."""
+    now = time.time() if now is None else now
+    q = (state or {}).get("quota", {}).get(account_id)
+    if not q:
+        return float("inf")
+    fetched_at = float(q.get("fetchedAt") or 0)
+    b = (q.get("groups") or {}).get(model_group(model), {}).get("weekly") or {}
+    ts = _parse_iso_ts(b.get("resetAt"))
+    if ts is None:
+        return float("inf")
+    if fetched_at and fetched_at < ts <= now:
+        while ts <= now:
+            ts += 7 * 86400
+    return ts
+
+
+def _bucket_usable_when_stale(bucket, now):
+    """A depleted bucket (<2%) whose explicit `resetAt` is still in the future cannot have recovered yet,
+    even if `fetchedAt` is older than QUOTA_FRESH_SECONDS (e.g. Mac slept overnight)."""
+    if not isinstance(bucket, dict):
+        return False
+    rem = bucket.get("remaining")
+    rst = _parse_iso_ts(bucket.get("resetAt"))
+    return isinstance(rem, (int, float)) and rem < 0.02 and rst is not None and rst > now
+
+
+def quota_remaining(state, account_id, model, now=None):
+    """Lowest remaining fraction across the model's quota buckets, or None when unknown/stale."""
+    now = time.time() if now is None else now
+    q = state.get("quota", {}).get(account_id)
+    if not q:
+        return None
+    fetched_at = float(q.get("fetchedAt") or 0)
+    stale = (now - fetched_at) > QUOTA_FRESH_SECONDS
     buckets = q.get("groups", {}).get(model_group(model), {})
-    fracs = [b.get("remaining") for b in buckets.values() if isinstance(b.get("remaining"), (int, float))]
+    fracs = []
+    for b in buckets.values():
+        if stale and not _bucket_usable_when_stale(b, now):
+            continue
+        eff = _effective_bucket_remaining(b, fetched_at, now)
+        if eff is not None:
+            fracs.append(eff)
     return min(fracs) if fracs else None
 
 
@@ -628,14 +696,17 @@ DEFAULT_ROLE_EFFORT = {"lead": "heavy", "director": "heavy"}
 LIGHT_MODEL_HINTS = ("-medium", "-low", "flash", "helium", "hydrogen", "haiku")
 
 
-def window_remaining(state, account_id, model, window="5h"):
+def window_remaining(state, account_id, model, window="5h", now=None):
     """Remaining fraction of one quota window (default the 5-hour one), or None when unknown/stale."""
+    now = time.time() if now is None else now
     q = state.get("quota", {}).get(account_id)
-    if not q or time.time() - q.get("fetchedAt", 0) > QUOTA_FRESH_SECONDS:
+    if not q:
         return None
+    fetched_at = float(q.get("fetchedAt") or 0)
     b = q.get("groups", {}).get(model_group(model), {}).get(window) or {}
-    r = b.get("remaining")
-    return r if isinstance(r, (int, float)) else None
+    if (now - fetched_at) > QUOTA_FRESH_SECONDS and not _bucket_usable_when_stale(b, now):
+        return None
+    return _effective_bucket_remaining(b, fetched_at, now)
 
 
 def is_light_model(account, model):
@@ -643,13 +714,15 @@ def is_light_model(account, model):
 
 
 def spread_candidates(cands, state, effort="standard"):
-    """Parallel spread across accounts so every 5-hour window drains together instead of one after another.
+    """Prioritize accounts whose weekly quota resets soonest so expiring weekly quota is used first.
 
     Each account contributes its own best rule (for `light`, its cheapest one) as a lead candidate; lead candidates
-    are ordered by in-flight work, then by remaining 5-hour quota. All other candidates follow as fallbacks in the
-    original rule order. `heavy` keeps strict rule priority (best model first)."""
+    are ordered by saturation, earliest upcoming weekly reset timestamp, in-flight work, and remaining 5-hour quota.
+    All other candidates follow as fallbacks. `heavy` keeps strict rule tier priority (with earliest weekly reset
+    still ordered first inside each pooled tier)."""
     if effort == "heavy" or not cands:
         return cands
+    now = time.time()
     by_acct = {}
     for c in cands:
         by_acct.setdefault(c["account"]["id"], []).append(c)
@@ -659,27 +732,34 @@ def spread_candidates(cands, state, effort="standard"):
             else min(cs, key=lambda c: c["prio"])
         leads.append(pick)
     inflight = lambda c: len(state.get("inflight", {}).get(c["account"]["id"], {}))
+
     def five_h(c):
-        r = window_remaining(state, c["account"]["id"], c["model"])
+        r = window_remaining(state, c["account"]["id"], c["model"], now=now)
         return 0.5 if r is None else r
-    leads.sort(key=lambda c: (c["saturated"], inflight(c), -round(five_h(c), 1),
+
+    def w_rst(c):
+        v = c.get("weeklyResetTs")
+        return v if v is not None else weekly_reset_ts(state, c["account"]["id"], c["model"], now=now)
+
+    leads.sort(key=lambda c: (c["saturated"], w_rst(c), inflight(c), -round(five_h(c), 1),
                               (not is_light_model(c["account"], c["model"])) if effort == "light" else 0, c["prio"]))
     lead_ids = {id(c) for c in leads}
-    rest = [c for c in cands if id(c) not in lead_ids]
-    rest.sort(key=lambda c: (c["saturated"], c["prio"]))
-    return leads + rest
+    tagged_leads = [{**c, "tier": 0} for c in leads]
+    rest = [{**c, "tier": 1 + int(c.get("prio", 0))} for c in cands if id(c) not in lead_ids]
+    rest.sort(key=lambda c: (c["saturated"], c["prio"], w_rst(c)))
+    return tagged_leads + rest
 
 
 def plan_candidates(role, model_override=None, allowed_models=None, cfg=None, state=None, effort=None):
     """
-    Return an ordered list of {"account": <acct dict>, "model": str, "cooldown": secs}.
+    Return an ordered list of {"account": <acct dict>, "model": str, ...}.
     Cooling candidates are dropped. Saturated accounts (in-flight >= maxConcurrent)
-    sink below unsaturated ones while keeping rule priority otherwise.
-    `allowed_models` (e.g. Free Tier Mode) filters agy models; non-matching claude
-    candidates are dropped too since the toggle means "Gemini free models only".
+    sink below unsaturated ones. Within each pooled tier and across spread candidates,
+    accounts whose weekly quota resets soonest are prioritized first.
     """
     cfg = cfg or load_config()
     state = state if state is not None else read_state()
+    now = time.time()
     accts = accounts_by_id(cfg)
     routing = cfg.get("routing", {})
     rules = list(routing.get(role) or routing.get("default") or [])
@@ -692,11 +772,17 @@ def plan_candidates(role, model_override=None, allowed_models=None, cfg=None, st
     min_remaining = {}
     for prio, rule in enumerate(rules):
         group = _expand_use(rule.get("use"), accts)
-        min_remaining[(prio, rule.get("model"))] = float(rule.get("minRemaining", 0.02))
-        # Spread load inside a pooled group: least in-flight, then least recently used.
-        group.sort(key=lambda a: (len(state.get("inflight", {}).get(a["id"], {})), state.get("lastUsed", {}).get(a["id"], 0)))
+        rmodel = rule.get("model")
+        min_remaining[(prio, rmodel)] = float(rule.get("minRemaining", 0.02))
+        # Order inside a pooled group: unsaturated first, earliest weekly quota reset first, least in-flight, least recently used.
+        group.sort(key=lambda a: (
+            len(state.get("inflight", {}).get(a["id"], {})) >= int(a.get("maxConcurrent", 1)),
+            weekly_reset_ts(state, a["id"], rmodel, now=now),
+            len(state.get("inflight", {}).get(a["id"], {})),
+            state.get("lastUsed", {}).get(a["id"], 0),
+        ))
         for a in group:
-            raw.append((prio, a, rule.get("model")))
+            raw.append((prio, a, rmodel))
 
     seen = set()
     out = []
@@ -705,7 +791,7 @@ def plan_candidates(role, model_override=None, allowed_models=None, cfg=None, st
             continue
         if model_kind(model) != a.get("kind"):
             continue
-        # Accounts can declare which model families their plan offers (free Google accounts: Hydrogen only).
+        # Accounts can declare which model families their plan offers (free Google accounts: Helium & Hydrogen).
         prefixes = a.get("modelPrefixes")
         if prefixes and not any(str(model).startswith(px) for px in prefixes):
             continue
@@ -723,12 +809,20 @@ def plan_candidates(role, model_override=None, allowed_models=None, cfg=None, st
                 continue
         elif cooldown_remaining(state, a["id"], model) > 0:
             continue
-        remaining = quota_remaining(state, a["id"], model)
+        remaining = quota_remaining(state, a["id"], model, now=now)
         if remaining is not None and remaining < min_remaining.get((prio, model), 0.02):
             continue
         inflight = len(state.get("inflight", {}).get(a["id"], {}))
         saturated = inflight >= int(a.get("maxConcurrent", 1))
-        out.append({"account": a, "model": model, "saturated": saturated, "prio": prio, "remaining": remaining})
+        out.append({
+            "account": a,
+            "model": model,
+            "saturated": saturated,
+            "prio": prio,
+            "tier": prio,
+            "remaining": remaining,
+            "weeklyResetTs": weekly_reset_ts(state, a["id"], model, now=now),
+        })
 
     out.sort(key=lambda c: (c["saturated"], c["prio"]))
     if model_override:
@@ -1518,8 +1612,16 @@ def main(argv):
 
     if cmd == "route":
         role = argv[2] if len(argv) > 2 else "lead"
-        for i, c in enumerate(plan_candidates(role, cfg=cfg), 1):
-            print(f"{i}. {c['account']['id']:<15} {c['model']}{'  (busy)' if c['saturated'] else ''}")
+        now = time.time()
+        st = read_state()
+        for i, c in enumerate(plan_candidates(role, cfg=cfg, state=st), 1):
+            w_ts = c.get("weeklyResetTs", float("inf"))
+            w_rem = window_remaining(st, c["account"]["id"], c["model"], window="weekly", now=now)
+            w_info = ""
+            if w_ts < float("inf"):
+                pct = f"weekly={int(round(w_rem * 100))}% " if w_rem is not None else ""
+                w_info = f"  ({pct}resets in {_fmt_secs(max(0, w_ts - now))})"
+            print(f"{i}. {c['account']['id']:<15} {c['model']:<30}{w_info}{'  (busy)' if c['saturated'] else ''}")
         return 0
 
     if cmd == "clear":
