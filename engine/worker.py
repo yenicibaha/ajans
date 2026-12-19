@@ -46,15 +46,15 @@ SUPPORTED_PROVIDERS = ("agy", "gemini", "claude", "openai", "deepseek", "openrou
 DEFAULT_ROLE_MODELS = {
     "agy": {
         # Fallback models only: real per-role routing (accounts + models) lives in config/accounts.json.
-        "lead": "opus",                         # Leader Orchestrator (Claude; see config/accounts.json)
-        "designer": "gemini-4-hydrogen-high",   # Multimodal UI/UX & Design System
+        "lead": "gemini-pro-orchestrator-neon", # Leader Orchestrator (see config/accounts.json)
+        "designer": "gemini-helium-xhigh",      # Multimodal UI/UX & Design System
         "security": "sonnet",                   # AppSec, OWASP & Auth Analysis (Claude)
-        "backend": "gemini-4-hydrogen-high",    # Systems, SQL & API Engineering
-        "frontend": "gemini-4-hydrogen-high",   # Interactive Client UI Coding
-        "qa": "gemini-4-hydrogen-medium",       # E2E, Contract & Test Verification
-        "devops": "gemini-4-hydrogen-medium",   # Lean CI/CD, Docker & Infra Scripts
-        "media": "gemini-4-hydrogen-high",      # Marketing Team Lead (Nova)
-        "scout": "gemini-4-hydrogen-high",      # Content Scout (Iris): real-app screenshots -> idea sets + posters
+        "backend": "gemini-pro-orchestrator-neon",  # Systems, SQL & API Engineering
+        "frontend": "gemini-pro-orchestrator-neon", # Interactive Client UI Coding
+        "qa": "gemini-helium-medium",           # E2E, Contract & Test Verification
+        "devops": "gemini-helium-medium",       # Lean CI/CD, Docker & Infra Scripts
+        "media": "gemini-helium-high",          # Marketing Team Lead (Nova)
+        "scout": "gemini-helium-high",          # Content Scout (Iris): real-app screenshots -> idea sets + posters
         "director": "sonnet",                   # Video Director (Kai): Claude + Remotion, operator-approved scripts only
     },
     "gemini": {
@@ -232,10 +232,15 @@ def infer_provider_from_model(model_name):
     if not model_name:
         return None
     m = model_name.strip().lower()
-    if m.startswith("agy/") or m.startswith("gemini-pro-orchestrator"):
+    if (
+        m.startswith("agy/")
+        or m.startswith("gemini-pro-orchestrator")
+        or m.startswith(("orchestrator", "gemini-helium", "gemini-hellium", "helium", "hellium", "gemini-4-helium"))
+    ):
         return "agy"
     if m.endswith(("-high", "-medium", "-low", "-xhigh")) and (
-        m.startswith("gemini-3.8-flash-")
+        m.startswith("gemini-helium-")
+        or m.startswith("gemini-3.8-flash-")
         or m.startswith("gemini-4-")
         or m.startswith("claude-sonnet-5-5-")
         or m.startswith("claude-opus-5-5-")
@@ -301,7 +306,7 @@ def build_client(role, provider=None, model=None, tier=None):
 
     selected_tier = (tier or os.environ.get(f"AI_TIER_{role.upper()}") or DEFAULT_ROLE_TIERS.get(role, "HIGH")).upper()
     role_env_model = os.environ.get(f"AI_MODEL_{role.upper()}") or os.environ.get("AI_MODEL")
-    raw_model = model or role_env_model or DEFAULT_ROLE_MODELS.get(active_provider, {}).get(role, "gemini-3.8-flash-high")
+    raw_model = model or role_env_model or DEFAULT_ROLE_MODELS.get(active_provider, {}).get(role, "gemini-helium-high")
     if raw_model.startswith("agy/"):
         raw_model = raw_model.split("agy/", 1)[1]
 
@@ -328,9 +333,9 @@ def build_client(role, provider=None, model=None, tier=None):
     if not api_key and active_provider != "ollama":
         # Last-chance auto-fallback to agy if user has agy installed and no API keys!
         if find_agy_binary():
-            print(f"ℹ️  [{role.upper()}] No {active_provider.upper()} API key found; falling back to local 'agy' CLI (gemini-3.8-flash-high)!")
+            print(f"ℹ️  [{role.upper()}] No {active_provider.upper()} API key found; falling back to local 'agy' CLI (gemini-helium-high)!")
             return AgyClient(
-                model=DEFAULT_ROLE_MODELS["agy"].get(role, "gemini-3.8-flash-high"),
+                model=DEFAULT_ROLE_MODELS["agy"].get(role, "gemini-helium-high"),
                 tier=selected_tier,
                 role=role,
                 system_instruction=system_inst,

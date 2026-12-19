@@ -24,12 +24,38 @@ import workspace_cfg
 import account_pool
 
 
-# Models actually exposed by `agy models` (validated 2026-11-28).
+# Models exposed by `agy models` (validated 2026-12-19 across paid Pro + free profiles).
 AGY_KNOWN_MODELS = (
+    # Orchestrator (Planner + Executor hybrid on paid Google AI Pro / Ultra / Enterprise)
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator",
+    # Gemini 4 Neon (Paid Pro / Ultra / Enterprise)
+    "gemini-4-neon-xhigh",
+    "gemini-4-neon-high",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-low",
+    # Gemini 4 Carbon (Paid Pro / Ultra / Enterprise)
+    "gemini-4-carbon-high",
+    "gemini-4-carbon-medium",
+    "gemini-4-carbon-low",
+    # Gemini Helium (All plans including Free & Plus; fast high-efficiency default)
+    "gemini-helium-xhigh",
+    "gemini-helium-high",
+    "gemini-helium-medium",
+    "gemini-helium-low",
+    # Gemini 4 Hydrogen (All plans including Free & Plus)
     "gemini-4-hydrogen-xhigh",
     "gemini-4-hydrogen-high",
     "gemini-4-hydrogen-medium",
     "gemini-4-hydrogen-low",
+    # Claude 5.5 served via AGY ("Claude and GPT" 3p quota bucket on paid plans)
+    "claude-opus-5-5-high",
+    "claude-opus-5-5-medium",
+    "claude-opus-5-5-low",
+    "claude-sonnet-5-5-high",
+    "claude-sonnet-5-5-medium",
+    "claude-sonnet-5-5-low",
+    # Legacy / Enterprise AGY models kept for backward compatibility
     "gemini-3.8-flash-high",
     "gemini-3.8-flash-medium",
     "gemini-3.8-flash-low",
@@ -40,45 +66,94 @@ AGY_KNOWN_MODELS = (
 
 # Legacy fallback order (used only when the pool yields nothing at all).
 AGY_HIGH_QUOTA_FALLBACKS = [
+    "gemini-helium-high",
     "gemini-4-hydrogen-high",
+    "gemini-helium-medium",
     "gemini-4-hydrogen-medium",
-    "claude-sonnet-4-6",
-    "gemini-3.8-flash-high",  # Flash 3.8 is always the last resort
 ]
 
 # Legacy Free Tier Mode constants (the toggle is retired: paid -> free failover is automatic now).
 FREE_TIER_MODELS = (
-    "gemini-3.8-flash-high",
+    "gemini-helium-xhigh",
+    "gemini-helium-high",
+    "gemini-helium-medium",
+    "gemini-helium-low",
+    "gemini-4-hydrogen-xhigh",
     "gemini-4-hydrogen-high",
-    "gemini-3.8-flash-medium",
-    "gemini-3.8-flash-low",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-low",
 )
 
 FREE_TIER_ROLE_MODELS = {
-    "lead": "gemini-4-hydrogen-high",
-    "designer": "gemini-4-hydrogen-high",
-    "security": "gemini-3.8-flash-high",
-    "backend": "gemini-4-hydrogen-high",
-    "frontend": "gemini-4-hydrogen-high",
-    "qa": "gemini-3.8-flash-high",
-    "devops": "gemini-3.8-flash-medium",
-    "media": "gemini-3.8-flash-high",
-    "scout": "gemini-3.8-flash-high",
+    "lead": "gemini-helium-xhigh",
+    "designer": "gemini-helium-xhigh",
+    "security": "gemini-helium-high",
+    "backend": "gemini-helium-high",
+    "frontend": "gemini-helium-high",
+    "qa": "gemini-helium-medium",
+    "devops": "gemini-helium-medium",
+    "media": "gemini-helium-high",
+    "scout": "gemini-helium-high",
 }
 
-# Bare or retired names that older dashboards and configs emit -> real `agy models` ids.
-# Neon, Carbon and Orchestrator are real paid-plan models: never map them down to Hydrogen.
+# Bare, display, typo or retired names -> real `agy models` ids.
+# Neon, Carbon, Helium, Orchestrator and Claude 5.5 are real `agy models` ids: never downgrade them.
 AGY_MODEL_ALIASES = {
+    # Orchestrator (Carbon & Neon)
     "orchestrator": "gemini-pro-orchestrator",
+    "orchestrator-carbon": "gemini-pro-orchestrator",
+    "orchestrator (carbon)": "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-carbon": "gemini-pro-orchestrator",
+    "orchestrator-neon": "gemini-pro-orchestrator-neon",
+    "orchestrator (neon)": "gemini-pro-orchestrator-neon",
+    # Gemini Helium (including common 'hellium' / 'gemini-4-helium' spellings & display labels)
+    "helium": "gemini-helium-high",
+    "hellium": "gemini-helium-high",
+    "gemini-helium": "gemini-helium-high",
+    "gemini-hellium": "gemini-helium-high",
+    "gemini-4-helium": "gemini-helium-high",
+    "helium-xhigh": "gemini-helium-xhigh",
+    "helium-high": "gemini-helium-high",
+    "helium-medium": "gemini-helium-medium",
+    "helium-low": "gemini-helium-low",
+    "hellium-xhigh": "gemini-helium-xhigh",
+    "hellium-high": "gemini-helium-high",
+    "hellium-medium": "gemini-helium-medium",
+    "hellium-low": "gemini-helium-low",
+    "gemini-hellium-xhigh": "gemini-helium-xhigh",
+    "gemini-hellium-high": "gemini-helium-high",
+    "gemini-hellium-medium": "gemini-helium-medium",
+    "gemini-hellium-low": "gemini-helium-low",
+    "gemini-4-helium-xhigh": "gemini-helium-xhigh",
+    "gemini-4-helium-high": "gemini-helium-high",
+    "gemini-4-helium-medium": "gemini-helium-medium",
+    "gemini-4-helium-low": "gemini-helium-low",
+    "gemini helium (xhigh)": "gemini-helium-xhigh",
+    "gemini helium (high)": "gemini-helium-high",
+    "gemini helium (medium)": "gemini-helium-medium",
+    "gemini helium (low)": "gemini-helium-low",
+    # Gemini 4 Neon / Carbon / Hydrogen short & display names
+    "gemini-4-neon": "gemini-4-neon-high",
+    "gemini neon (xhigh)": "gemini-4-neon-xhigh",
+    "gemini neon (high)": "gemini-4-neon-high",
+    "gemini neon (medium)": "gemini-4-neon-medium",
+    "gemini neon (low)": "gemini-4-neon-low",
+    "gemini-4-carbon": "gemini-4-carbon-high",
+    "gemini carbon (high)": "gemini-4-carbon-high",
+    "gemini carbon (medium)": "gemini-4-carbon-medium",
+    "gemini carbon (low)": "gemini-4-carbon-low",
+    "gemini-4-hydrogen": "gemini-4-hydrogen-high",
+    "gemini hydrogen (xhigh)": "gemini-4-hydrogen-xhigh",
+    "gemini hydrogen (high)": "gemini-4-hydrogen-high",
+    "gemini hydrogen (medium)": "gemini-4-hydrogen-medium",
+    "gemini hydrogen (low)": "gemini-4-hydrogen-low",
+    # Legacy / Enterprise & Claude shorthand
     "flash-3.8": "gemini-3.8-flash-high",
     "gemini-3.8-flash": "gemini-3.8-flash-high",
-    "gemini-4-carbon": "gemini-4-carbon-high",
-    "gemini-4-neon": "gemini-4-neon-high",
     "gemini-4-argon": "gemini-pro-orchestrator-argon",
     "gemini-4-argon-high": "gemini-pro-orchestrator-argon",
-    "gemini-4-hydrogen": "gemini-4-hydrogen-high",
-    "claude-sonnet-5-5-high": "sonnet",
-    "claude-opus-5-5-high": "opus",
+    "claude-sonnet-5-5": "claude-sonnet-5-5-high",
+    "claude-opus-5-5": "claude-opus-5-5-high",
     "claude-sonnet": "sonnet",
     "claude-opus": "opus",
 }

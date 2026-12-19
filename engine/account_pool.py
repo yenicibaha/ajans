@@ -56,7 +56,17 @@ SHARED_LIBRARY_ENTRIES = ("Developer", "Python")  # never share Keychains; Pytho
 
 CLAUDE_MODEL_ALIASES = ("opus", "sonnet", "haiku")
 # Third-party models served THROUGH agy; they draw on agy's separate "Claude and GPT" quota bucket.
-AGY_3P_MODELS = ("claude-sonnet-4-6", "claude-opus-4-6-thinking", "gpt-oss-120b-medium")
+AGY_3P_MODELS = (
+    "claude-opus-5-5-high",
+    "claude-opus-5-5-medium",
+    "claude-opus-5-5-low",
+    "claude-sonnet-5-5-high",
+    "claude-sonnet-5-5-medium",
+    "claude-sonnet-5-5-low",
+    "claude-sonnet-4-6",
+    "claude-opus-4-6-thinking",
+    "gpt-oss-120b-medium",
+)
 QUOTA_FRESH_SECONDS = 1800
 
 DEFAULT_COOLDOWNS = {
@@ -216,11 +226,11 @@ def write_default_config(force=False):
 
 GEMINI_PLANS = {
     "free": {"plan": "free", "prefix": "gemini-free", "maxConcurrent": 1, "tier": "Free Google account",
-             "models": "Gemini 4 Hydrogen only", "modelPrefixes": ["gemini-4-hydrogen"]},
+             "models": "Gemini Helium & Gemini 4 Hydrogen", "modelPrefixes": ["gemini-helium", "gemini-4-hydrogen"]},
     "pro": {"plan": "paid", "prefix": "gemini-pro", "maxConcurrent": 3, "tier": "Google AI Pro (paid)",
-            "models": "Gemini 4 Neon/Carbon/Hydrogen · Orchestrator · Claude Opus/Sonnet 5.5"},
+            "models": "Orchestrator (Neon/Carbon) · Gemini 4 Neon/Carbon · Helium · Hydrogen · Claude Opus/Sonnet 5.5"},
     "plus": {"plan": "paid", "prefix": "gemini-plus", "maxConcurrent": 2, "tier": "Google AI Plus (paid)",
-             "models": "Gemini 4 models of the Plus plan"},
+             "models": "Gemini Helium & Gemini 4 Hydrogen (Plus plan)", "modelPrefixes": ["gemini-helium", "gemini-4-hydrogen"]},
 }
 
 
@@ -587,7 +597,9 @@ def model_group(model):
     m = (model or "").strip().lower()
     if model_kind(m) == "claude_cli":
         return "claude"
-    return "3p" if m in AGY_3P_MODELS else "gemini"
+    if m in AGY_3P_MODELS or m.startswith(("claude-", "gpt-")):
+        return "3p"
+    return "gemini"
 
 
 def quota_remaining(state, account_id, model):
@@ -613,7 +625,7 @@ def _expand_use(use, accts):
 
 EFFORTS = ("light", "standard", "heavy")
 DEFAULT_ROLE_EFFORT = {"lead": "heavy", "director": "heavy"}
-LIGHT_MODEL_HINTS = ("-medium", "-low", "flash", "hydrogen", "haiku")
+LIGHT_MODEL_HINTS = ("-medium", "-low", "flash", "helium", "hydrogen", "haiku")
 
 
 def window_remaining(state, account_id, model, window="5h"):
@@ -1368,7 +1380,7 @@ def main(argv):
     cmd = argv[1] if len(argv) > 1 else "status"
     cfg = load_config()
 
-    if cmd in ("add", "enable", "disable", "route", "recheck"):
+    if cmd in ("add", "enable", "disable", "recheck") or (cmd == "route" and len(argv) > 3):
         try:
             return _edit_cmd(cmd, argv)
         except (ValueError, IndexError, KeyError) as e:

@@ -1062,7 +1062,9 @@ class TestMarketingRoles(unittest.TestCase):
             self.assertTrue(acc["id"].startswith("gemini-plus-"))
             self.assertEqual((acc["plan"], acc["enabled"]), ("paid", False))
             free = account_pool.add_gemini_account("free", config_path=cfgp)
-            self.assertEqual(free["modelPrefixes"], ["gemini-4-hydrogen"])
+            self.assertEqual(free["modelPrefixes"], ["gemini-helium", "gemini-4-hydrogen"])
+            plus = account_pool.GEMINI_PLANS["plus"]
+            self.assertEqual(plus.get("modelPrefixes"), ["gemini-helium", "gemini-4-hydrogen"])
             self.assertTrue(account_pool.set_account_enabled(free["id"], True, config_path=cfgp)["enabled"])
             with self.assertRaises(ValueError):
                 account_pool.add_gemini_account("ultra", config_path=cfgp)
@@ -1132,13 +1134,91 @@ class TestMarketingRoles(unittest.TestCase):
         self.assertTrue(heavy_lock.is_heavy("npx", ["remotion", "render", "src/index.ts", "X", "o.mp4"]))
         self.assertTrue(os.access(os.path.join(ENGINE_DIR, "shims", "xcrun"), os.X_OK))
         with tempfile.TemporaryDirectory() as d:
-            json.dump({"scripts": {"render": "remotion render src/index.ts Main out.mp4"}}, open(os.path.join(d, "package.json"), "w"))
+            with open(os.path.join(d, "package.json"), "w", encoding="utf-8") as pf:
+                json.dump({"scripts": {"render": "remotion render src/index.ts Main out.mp4"}}, pf)
             cwd = os.getcwd()
             try:
                 os.chdir(d)
                 self.assertTrue(heavy_lock.is_heavy("npm", ["run", "render"]))
             finally:
                 os.chdir(cwd)
+
+    def test_orchestrator_and_helium_models_and_3p_quota_groups(self):
+        from agy_client import AGY_KNOWN_MODELS
+        # 1. All Orchestrator & Helium CLI IDs must be registered in AGY_KNOWN_MODELS
+        for m in (
+            "gemini-pro-orchestrator-neon",
+            "gemini-pro-orchestrator",
+            "gemini-helium-xhigh",
+            "gemini-helium-high",
+            "gemini-helium-medium",
+            "gemini-helium-low",
+        ):
+            self.assertIn(m, AGY_KNOWN_MODELS)
+            self.assertEqual(worker.infer_provider_from_model(m), "agy", m)
+            self.assertEqual(account_pool.model_kind(m), "agy", m)
+            self.assertEqual(account_pool.model_group(m), "gemini", m)
+
+        # 2. Normalization aliases (including Orchestrator Neon/Carbon & Helium/Hellium variants)
+        self.assertEqual(normalize_model("orchestrator"), "gemini-pro-orchestrator")
+        self.assertEqual(normalize_model("orchestrator-carbon"), "gemini-pro-orchestrator")
+        self.assertEqual(normalize_model("Orchestrator (Carbon)"), "gemini-pro-orchestrator")
+        self.assertEqual(normalize_model("orchestrator-neon"), "gemini-pro-orchestrator-neon")
+        self.assertEqual(normalize_model("Orchestrator (Neon)"), "gemini-pro-orchestrator-neon")
+        self.assertEqual(normalize_model("helium"), "gemini-helium-high")
+        self.assertEqual(normalize_model("hellium"), "gemini-helium-high")
+        self.assertEqual(normalize_model("gemini-4-helium-xhigh"), "gemini-helium-xhigh")
+        self.assertEqual(normalize_model("hellium-medium"), "gemini-helium-medium")
+        self.assertEqual(normalize_model("Gemini Helium (Low)"), "gemini-helium-low")
+        # AGY Claude 5.5 models must remain AGY models and draw from '3p' quota (never 'gemini' or 'claude_cli')
+        self.assertEqual(normalize_model("claude-opus-5-5-high"), "claude-opus-5-5-high")
+        self.assertEqual(normalize_model("claude-sonnet-5-5-high"), "claude-sonnet-5-5-high")
+        self.assertEqual(account_pool.model_kind("claude-opus-5-5-high"), "agy")
+        self.assertEqual(account_pool.model_group("claude-opus-5-5-high"), "3p")
+        self.assertEqual(account_pool.model_group("claude-sonnet-5-5-high"), "3p")
+
+        # 3. Effort='light' recognizes Helium as a fast execution model
+        self.assertTrue(account_pool.is_light_model({"id": "gemini-free-1", "kind": "agy"}, "gemini-helium-high"))
+
+        # 4. Live config/accounts.json routes Orchestrator on paid accounts and Helium on both paid & free accounts
+        cfg = account_pool.load_config()
+        free_accts = [a for a in cfg["accounts"] if a.get("kind") == "agy" and a.get("plan") == "free"]
+        self.assertTrue(free_accts)
+        for fa in free_accts:
+            self.assertIn("gemini-helium", fa.get("modelPrefixes", []), fa["id"])
+            self.assertIn("gemini-4-hydrogen", fa.get("modelPrefixes", []), fa["id"])
+
+        all_routed_models = {r["model"] for rules in cfg["routing"].values() for r in rules}
+        self.assertIn("gemini-pro-orchestrator-neon", all_routed_models)
+        self.assertIn("gemini-pro-orchestrator", all_routed_models)
+        self.assertIn("gemini-helium-high", all_routed_models)
+
+        # Free accounts must be eligible for Helium rules, but never for paid-only Orchestrator rules
+        st = {"inflight": {}, "lastUsed": {}, "cooldowns": {}, "quota": {}, "stats": {}}
+        fe_cands = account_pool.plan_candidates("frontend", cfg=cfg, state=st, effort="heavy")
+        paid_models = [c["model"] for c in fe_cands if c["account"]["plan"] == "paid"]
+        free_models = [c["model"] for c in fe_cands if c["account"]["plan"] == "free"]
+        self.assertIn("gemini-pro-orchestrator-neon", paid_models)
+        self.assertIn("gemini-helium-high", free_models)
+        self.assertNotIn("gemini-pro-orchestrator-neon", free_models)
+        self.assertNotIn("gemini-pro-orchestrator", free_models)
+
+        # 5. Dashboard UI & server.js expose Orchestrator and Helium cleanly as AGY models
+        with open(os.path.join(PROJECT_ROOT, "dashboard", "public", "index.html"), encoding="utf-8") as f:
+            ui = f.read()
+        for m in ("gemini-pro-orchestrator-neon", "gemini-pro-orchestrator", "gemini-helium-xhigh", "gemini-helium-high", "gemini-helium-medium", "gemini-helium-low"):
+            self.assertIn(m, ui)
+        with open(os.path.join(PROJECT_ROOT, "dashboard", "server.js"), encoding="utf-8") as f:
+            srv = f.read()
+        self.assertIn("gemini-helium-", srv)
+        self.assertIn("gemini-pro-orchestrator", srv)
+
+        # 6. CLI `account_pool.py route <role>` prints human route list (not shadowed by 4-arg edit subcommand)
+        import subprocess
+        out = subprocess.run([sys.executable, os.path.join(ENGINE_DIR, "account_pool.py"), "route", "lead"],
+                             capture_output=True, text=True, timeout=15)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertNotIn('"ok": false', out.stdout)
 
 
 if __name__ == "__main__":

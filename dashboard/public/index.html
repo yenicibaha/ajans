@@ -761,9 +761,9 @@
         </div>
         <div id="acct-add" class="acct-add">
           Add a Gemini account:
-          <button class="mini-btn" onclick="addGeminiAccount('free')" title="Free Google account: Gemini 4 Hydrogen only, 1 task at a time">Free</button>
-          <button class="mini-btn" onclick="addGeminiAccount('pro')" title="Google AI Pro: all Gemini 4 models, 3 tasks at a time">Pro</button>
-          <button class="mini-btn" onclick="addGeminiAccount('plus')" title="Google AI Plus: paid plan, 2 tasks at a time">Plus</button>
+          <button class="mini-btn" onclick="addGeminiAccount('free')" title="Free Google account: Gemini Helium &amp; Gemini 4 Hydrogen, 1 task at a time">Free</button>
+          <button class="mini-btn" onclick="addGeminiAccount('pro')" title="Google AI Pro: Orchestrator (Neon/Carbon), Gemini 4 Neon/Carbon, Helium, Hydrogen &amp; Claude 5.5, 3 tasks at a time">Pro</button>
+          <button class="mini-btn" onclick="addGeminiAccount('plus')" title="Google AI Plus: Gemini Helium &amp; Gemini 4 Hydrogen, 2 tasks at a time">Plus</button>
         </div>
         <div id="acct-list" class="acct-list"><div class="acct-empty">Run <code>python3 engine/account_pool.py setup</code></div></div>
         <div id="acct-chain" class="acct-chain"></div>
@@ -842,7 +842,7 @@
             <span id="tk-lead" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.designer)">
-            <div class="sq-left"><span id="sd-designer" class="dot"></span><span>Maya</span><span class="sq-model">4-hydrogen-high</span></div>
+            <div class="sq-left"><span id="sd-designer" class="dot"></span><span>Maya</span><span class="sq-model">4-neon-xhigh</span></div>
             <span id="tk-designer" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.security)">
@@ -850,19 +850,19 @@
             <span id="tk-security" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.backend)">
-            <div class="sq-left"><span id="sd-backend" class="dot"></span><span>Brock</span><span class="sq-model">4-hydrogen · free</span></div>
+            <div class="sq-left"><span id="sd-backend" class="dot"></span><span>Brock</span><span class="sq-model">orchestrator · helium</span></div>
             <span id="tk-backend" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.frontend)">
-            <div class="sq-left"><span id="sd-frontend" class="dot"></span><span>Faye</span><span class="sq-model">4-hydrogen-high</span></div>
+            <div class="sq-left"><span id="sd-frontend" class="dot"></span><span>Faye</span><span class="sq-model">orchestrator · helium</span></div>
             <span id="tk-frontend" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.qa)">
-            <div class="sq-left"><span id="sd-qa" class="dot"></span><span>Quinn</span><span class="sq-model">3.8-flash · free</span></div>
+            <div class="sq-left"><span id="sd-qa" class="dot"></span><span>Quinn</span><span class="sq-model">orchestrator · helium</span></div>
             <span id="tk-qa" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.devops)">
-            <div class="sq-left"><span id="sd-devops" class="dot"></span><span>Dex</span><span class="sq-model">3.8-flash-med</span></div>
+            <div class="sq-left"><span id="sd-devops" class="dot"></span><span>Dex</span><span class="sq-model">orchestrator · helium</span></div>
             <span id="tk-devops" class="sq-tk">0</span>
           </div>
           <div class="squad-row" onclick="openDrawer(agents.media)">
@@ -966,20 +966,42 @@
         <label>GEMINI / AI MODEL (HOT-SWAP)</label>
         <select id="model-select" class="ctrl-select" style="width:100%;" onchange="changeAgentModel()">
           <option value="auto">🔀 Auto (account pool routing — recommended)</option>
-          <optgroup label="AGY Gemini (account pool: 3 free + paid)">
+          <optgroup label="AGY Orchestrator (Planner + Executor — Paid Pro/Ultra)">
+            <option value="gemini-pro-orchestrator-neon">Orchestrator (Neon — Planner + Fast Executor)</option>
+            <option value="gemini-pro-orchestrator">Orchestrator (Carbon — Planner + Fast Executor)</option>
+          </optgroup>
+          <optgroup label="AGY Gemini Helium (Fast Execution — All Plans: Free + Paid)">
+            <option value="gemini-helium-xhigh">Gemini Helium XHigh (Extra)</option>
+            <option value="gemini-helium-high">Gemini Helium High (Default)</option>
+            <option value="gemini-helium-medium">Gemini Helium Medium</option>
+            <option value="gemini-helium-low">Gemini Helium Low</option>
+          </optgroup>
+          <optgroup label="AGY Gemini 4 Neon &amp; Carbon (Paid Pro/Ultra)">
+            <option value="gemini-4-neon-xhigh">Gemini 4 Neon XHigh (Extra)</option>
+            <option value="gemini-4-neon-high">Gemini 4 Neon High</option>
+            <option value="gemini-4-neon-medium">Gemini 4 Neon Medium</option>
+            <option value="gemini-4-neon-low">Gemini 4 Neon Low</option>
+            <option value="gemini-4-carbon-high">Gemini 4 Carbon High</option>
+            <option value="gemini-4-carbon-medium">Gemini 4 Carbon Medium</option>
+            <option value="gemini-4-carbon-low">Gemini 4 Carbon Low</option>
+          </optgroup>
+          <optgroup label="AGY Gemini 4 Hydrogen (All Plans: Free + Paid)">
             <option value="gemini-4-hydrogen-xhigh">Gemini 4 Hydrogen XHigh</option>
-            <option value="gemini-4-hydrogen-high">Gemini 4 Hydrogen High (Lead / Design / Code)</option>
+            <option value="gemini-4-hydrogen-high">Gemini 4 Hydrogen High</option>
             <option value="gemini-4-hydrogen-medium">Gemini 4 Hydrogen Medium</option>
-            <option value="gemini-3.8-flash-high">Gemini 3.8 Flash High (QA / Media)</option>
-            <option value="gemini-3.8-flash-medium">Gemini 3.8 Flash Medium (DevOps)</option>
-            <option value="gemini-3.8-flash-low">Gemini 3.8 Flash Low</option>
+            <option value="gemini-4-hydrogen-low">Gemini 4 Hydrogen Low</option>
           </optgroup>
-          <optgroup label="Claude Code CLI (your Claude subscription)">
-            <option value="opus">Claude Opus (Lead / Architecture)</option>
-            <option value="sonnet">Claude Sonnet (Security / Review)</option>
+          <optgroup label="AGY Claude 5.5 (Paid Pro/Ultra 3P Quota)">
+            <option value="claude-opus-5-5-high">AGY: Claude Opus 5.5 High</option>
+            <option value="claude-opus-5-5-medium">AGY: Claude Opus 5.5 Medium</option>
+            <option value="claude-sonnet-5-5-high">AGY: Claude Sonnet 5.5 High</option>
+            <option value="claude-sonnet-5-5-medium">AGY: Claude Sonnet 5.5 Medium</option>
           </optgroup>
-          <optgroup label="Other Providers">
-            <option value="claude-sonnet-4-6">AGY: Claude Sonnet 4.6 (Thinking)</option>
+          <optgroup label="Claude Code CLI / FreeLLMAPI Gateway">
+            <option value="opus">Claude Opus (CLI / Gateway slot)</option>
+            <option value="sonnet">Claude Sonnet (CLI / Gateway slot)</option>
+          </optgroup>
+          <optgroup label="Direct API &amp; Local Providers">
             <option value="gemini-2.5-pro">API: Gemini 2.5 Pro</option>
             <option value="gemini-2.5-flash">API: Gemini 2.5 Flash</option>
             <option value="claude-sonnet-4-6">API: Claude Sonnet 4.6</option>
@@ -1262,7 +1284,12 @@
     const ROLE_NAMES = { lead: 'Leo', designer: 'Maya', security: 'Vera', backend: 'Brock', frontend: 'Faye', qa: 'Quinn', devops: 'Dex', media: 'Nova', scout: 'Iris', director: 'Kai' };
     function fmtTk(n) { n = Number(n || 0); return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n); }
     function fmtLeft(sec) { sec = Math.max(0, Number(sec || 0)); const h = Math.floor(sec / 3600), m = Math.ceil((sec % 3600) / 60); return h ? `${h}h ${m}m` : `${m}m`; }
-    function shortModel(m) { return String(m || '').replace('gemini-4-', '').replace('gemini-3.8-', ''); }
+    function shortModel(m) {
+      const s = String(m || '');
+      if (s === 'gemini-pro-orchestrator') return 'orchestrator-carbon';
+      if (s === 'gemini-pro-orchestrator-neon') return 'orchestrator-neon';
+      return s.replace('gemini-pro-', '').replace('gemini-4-', '').replace('gemini-3.8-', '').replace('gemini-', '');
+    }
     function escHtml(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
     function renderWorkProgress(wp) {
@@ -1469,7 +1496,17 @@
       const roles = Object.keys(pool.routing).filter(r => r !== 'default').sort((a, b) => (ORDER.indexOf(a) + 99 * (ORDER.indexOf(a) < 0)) - (ORDER.indexOf(b) + 99 * (ORDER.indexOf(b) < 0)));
       const gw = (pool.accounts || []).find(a => a.plan === 'gateway');
       const live = (gw && gw.gateway && gw.gateway.byRole) || {};
-      const models = new Set();
+      const KNOWN_AGY_MODELS = [
+        'gemini-pro-orchestrator-neon', 'gemini-pro-orchestrator',
+        'gemini-helium-xhigh', 'gemini-helium-high', 'gemini-helium-medium', 'gemini-helium-low',
+        'gemini-4-neon-xhigh', 'gemini-4-neon-high', 'gemini-4-neon-medium', 'gemini-4-neon-low',
+        'gemini-4-carbon-high', 'gemini-4-carbon-medium', 'gemini-4-carbon-low',
+        'gemini-4-hydrogen-xhigh', 'gemini-4-hydrogen-high', 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-low',
+        'claude-opus-5-5-high', 'claude-opus-5-5-medium', 'claude-opus-5-5-low',
+        'claude-sonnet-5-5-high', 'claude-sonnet-5-5-medium', 'claude-sonnet-5-5-low',
+        'opus', 'sonnet', 'haiku'
+      ];
+      const models = new Set(KNOWN_AGY_MODELS);
       Object.values(pool.routing).forEach(rs => (rs || []).forEach(r => models.add(r.model)));
       const dl = document.getElementById('rt-models');
       if (dl) dl.innerHTML = [...models].sort().map(m => `<option value="${escHtml(m)}">`).join('');

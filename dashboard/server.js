@@ -49,12 +49,12 @@ function hasAgyBinary() {
 }
 
 const DEFAULT_PROV = hasAgyBinary() ? 'agy' : 'auto';
-const DEFAULT_LEAD_MODEL = hasAgyBinary() ? 'gemini-4-hydrogen-high' : 'gemini-2.5-pro';
-const DEFAULT_CARBON_MODEL = hasAgyBinary() ? 'gemini-4-hydrogen-high' : 'gemini-2.5-pro';
-const DEFAULT_NEON_MODEL = hasAgyBinary() ? 'gemini-3.8-flash-high' : 'gemini-2.5-flash';
-const DEFAULT_FE_MODEL = hasAgyBinary() ? 'gemini-4-hydrogen-high' : 'gemini-2.5-flash';
-const DEFAULT_FLASH_HIGH = hasAgyBinary() ? 'gemini-3.8-flash-high' : 'gemini-2.5-flash';
-const DEFAULT_OPS_MODEL = hasAgyBinary() ? 'gemini-3.8-flash-medium' : 'gemini-2.5-flash-lite';
+const DEFAULT_LEAD_MODEL = hasAgyBinary() ? 'gemini-pro-orchestrator-neon' : 'gemini-2.5-pro';
+const DEFAULT_CARBON_MODEL = hasAgyBinary() ? 'gemini-pro-orchestrator-neon' : 'gemini-2.5-pro';
+const DEFAULT_NEON_MODEL = hasAgyBinary() ? 'gemini-4-neon-high' : 'gemini-2.5-flash';
+const DEFAULT_FE_MODEL = hasAgyBinary() ? 'gemini-pro-orchestrator-neon' : 'gemini-2.5-flash';
+const DEFAULT_FLASH_HIGH = hasAgyBinary() ? 'gemini-helium-high' : 'gemini-2.5-flash';
+const DEFAULT_OPS_MODEL = hasAgyBinary() ? 'gemini-helium-medium' : 'gemini-2.5-flash-lite';
 
 // Correct tmux tiled layout order: 0.0=lead, 0.1=backend (left-bottom), 0.2=qa (right-top), 0.3=frontend (right-bottom)
 // Plus dynamic PID-to-paneId matching at runtime!
@@ -318,10 +318,12 @@ function gatewayRoutedModel(accountId, roleKey) {
 function inferProvider(model, explicitProvider) {
   if (explicitProvider && explicitProvider !== 'auto') return explicitProvider.toLowerCase();
   const m = (model || '').toLowerCase();
-  if (m.startsWith('agy/') || m.startsWith('gemini-pro-orchestrator') || (/(?:-(?:high|medium|low|xhigh))$/.test(m) && (
-    m.startsWith('gemini-3.8-flash-') || m.startsWith('gemini-4-') ||
-    m.startsWith('claude-sonnet-5-5-') || m.startsWith('claude-opus-5-5-') || m.startsWith('gpt-oss-')
-  ))) return 'agy';
+  if (m.startsWith('agy/') || m.startsWith('gemini-pro-orchestrator') || m.startsWith('orchestrator') ||
+      m.startsWith('gemini-helium-') || m.startsWith('gemini-hellium-') || m === 'helium' || m === 'hellium' ||
+      (/(?:-(?:high|medium|low|xhigh))$/.test(m) && (
+        m.startsWith('gemini-helium-') || m.startsWith('gemini-3.8-flash-') || m.startsWith('gemini-4-') ||
+        m.startsWith('claude-sonnet-5-5-') || m.startsWith('claude-opus-5-5-') || m.startsWith('gpt-oss-')
+      ))) return 'agy';
   if (m.startsWith('ollama/') || (m.includes(':') && !m.includes('/'))) return 'ollama';
   if (m.startsWith('openrouter/') || m.includes('/')) return 'openrouter';
   if (m.includes('claude') || m.includes('sonnet') || m.includes('opus') || m.includes('haiku')) return 'claude';
@@ -335,7 +337,8 @@ function inferProvider(model, explicitProvider) {
 
 function getContextWindowForModel(model) {
   const m = (model || '').toLowerCase();
-  if (m.includes('gemini') || m.includes('carbon') || m.includes('neon') || m.includes('hydrogen') || m.includes('flash')) return 1_000_000;
+  if (m.includes('orchestrator') || m.includes('helium') || m.includes('neon')) return 512_000;
+  if (m.includes('gemini') || m.includes('carbon') || m.includes('hydrogen') || m.includes('flash')) return 1_000_000;
   if (m.includes('claude') || m.includes('sonnet') || m.includes('opus') || m.includes('haiku') || m.startsWith('o3') || m.startsWith('o4')) return 200_000;
   if (m.startsWith('gpt-4.1')) return 1_000_000;
   return 128_000;
@@ -1558,15 +1561,15 @@ function computeWorkProgress(activeWorkspace) {
 
 const FREE_TIER_FILE = path.join(METRICS_DIR, 'free_tier_mode.json');
 const FREE_TIER_ROLE_MODELS = {
-  lead: 'gemini-3.8-flash-high',
-  designer: 'gemini-4-hydrogen-high',
-  security: 'gemini-3.8-flash-high',
-  backend: 'gemini-4-hydrogen-high',
-  frontend: 'gemini-4-hydrogen-high',
-  qa: 'gemini-4-hydrogen-high',
-  devops: 'gemini-3.8-flash-medium',
-  media: 'gemini-3.8-flash-high',
-  scout: 'gemini-3.8-flash-high',
+  lead: 'gemini-helium-xhigh',
+  designer: 'gemini-helium-xhigh',
+  security: 'gemini-helium-high',
+  backend: 'gemini-helium-high',
+  frontend: 'gemini-helium-high',
+  qa: 'gemini-helium-medium',
+  devops: 'gemini-helium-medium',
+  media: 'gemini-helium-high',
+  scout: 'gemini-helium-high',
   director: 'sonnet'
 };
 const STANDARD_ROLE_MODELS = {
