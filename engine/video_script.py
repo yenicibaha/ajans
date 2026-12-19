@@ -60,10 +60,21 @@ STATUS_APPROVED = "SCRIPT_APPROVED"
 STATUS_RENDERING = "RENDERING"
 DIRECTOR_ROLE = "director"
 SCRIPT_WRITER_ROLE = "media"
-RENDER_MODELS = ("sonnet", "opus")
+RENDER_MODELS = (
+    "sonnet",
+    "opus",
+    "auto",
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator",
+    "gemini-4-neon-high",
+    "gemini-helium-high",
+    "claude-opus-5-5-high",
+    "claude-sonnet-5-5-high",
+)
 
 sys.path.insert(0, ENGINE_DIR)
 import media_factory  # noqa: E402
+import reels_studio  # noqa: E402
 
 
 def utc_iso():
@@ -128,22 +139,7 @@ def validate(script):
 
 
 def write_script_html(cdir, script, total):
-    rows = "".join(
-        f"<tr><td>{i}</td><td>{html.escape(str(s.get('duration', '')))}s</td><td><b>{html.escape(s.get('on_screen', ''))}</b></td>"
-        f"<td>{html.escape(s.get('voiceover', ''))}</td><td class=v>{html.escape(s.get('visual', ''))}</td></tr>"
-        for i, s in enumerate(script.get("scenes", []), 1))
-    doc = f"""<!doctype html><html lang="{html.escape(script.get('language', 'tr'))}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(script.get('title', 'Script'))}</title>
-<style>body{{margin:0;padding:16px;background:#10180f;color:#eef3ea;font:14px -apple-system,system-ui,sans-serif}}
-h1{{font-size:18px;margin:0 0 6px}}.m{{opacity:.75;margin-bottom:12px}}table{{width:100%;border-collapse:collapse}}
-td,th{{border-bottom:1px solid #2a3a27;padding:8px 6px;vertical-align:top;text-align:left}}th{{opacity:.6;font-weight:600}}
-.v{{opacity:.8;font-size:13px}}.cta{{margin-top:12px;padding:10px 12px;background:#1b2719;border-radius:12px}}</style></head>
-<body><h1>{html.escape(script.get('title', ''))}</h1>
-<div class="m">{html.escape(script.get('concept', ''))}<br>≈{total:.0f}s · music: {html.escape(script.get('music_mood', '-'))} · awaiting your approval</div>
-<table><tr><th>#</th><th>Time</th><th>On screen</th><th>Voiceover</th><th>Visual</th></tr>{rows}</table>
-<div class="cta">CTA: <b>{html.escape(script.get('cta', ''))}</b></div></body></html>"""
-    with open(os.path.join(cdir, "script.html"), "w", encoding="utf-8") as f:
-        f.write(doc)
+    reels_studio.write_script_preview_html(cdir, script, total)
 
 
 def submit(cdir):
@@ -209,7 +205,9 @@ You are Kai, the Video Director, running on Claude. Build and render it with Rem
    Ken Burns move and pixel-style (stepped) transitions between scenes; keep the on-screen text layer on top. Place each
    voiceover with `<Audio>` at its scene start. Scenes marked captionsOnly have no audio: show text only. If an image is
    missing, fall back to a flat palette background. NEVER use macOS `say` or any other local TTS. No copyrighted music.
-5. Render: `npx remotion render src/index.ts {cid.replace('_', '-')} "{cdir}/final.mp4" --codec h264` (the studio heavy-job slot may make it wait — that is fine).
+5. Render: `npx remotion render src/index.ts {cid.replace('_', '-')} "{cdir}/final.mp4" --codec h264` (or use the studio's
+   deterministic UniversalReel compiler `python3 "{os.path.join(ENGINE_DIR, 'reels_studio.py')}" render-dir "{cdir}" --skip-assets`
+   if you only want the standard data-driven layout; the studio heavy-job slot may make it wait — that is fine).
 6. Verify the MP4 (ffprobe duration ≈ script, 1080x1920), extract `{cdir}/thumb.jpg` with ffmpeg, then run
    `python3 "{os.path.join(ENGINE_DIR, 'video_script.py')}" done "{cdir}"` to queue the final video for operator approval.
 RULES: never publish or post anywhere; do not use Safari; do not edit app source code; do not change the approved script;
@@ -272,8 +270,9 @@ def _build(pipeline, item, model, cfg):
         print(f"[video_script] asset generation failed: {exc}")
     import agy_ctl
     task = f"MKT-VIDEO-{cid}"
+    dispatch_model = "" if model == "auto" else model
     cmd = agy_ctl.dispatch_command(DIRECTOR_ROLE, render_instruction(cid, cdir, cfg), task_id=task,
-                                   model=model, from_role="operator")
+                                   model=dispatch_model, from_role="operator")
     # Asset generation takes minutes: reload so decisions made meanwhile on other items are kept.
     pipeline = media_factory.load_pipeline(PROJECT_ROOT)
     item = _find(pipeline, item_id) or item
@@ -352,8 +351,9 @@ def brief(text, model=None):
     with open(os.path.join(cdir, "operator_brief.json"), "w", encoding="utf-8") as f:
         json.dump({"id": cid, "brief": text, "createdAt": utc_iso(), "scriptModel": writer_model}, f, ensure_ascii=False, indent=2)
     import agy_ctl
+    dispatch_writer = "" if writer_model == "auto" else writer_model
     cmd = agy_ctl.dispatch_command(SCRIPT_WRITER_ROLE, brief_instruction(cid, cdir, text, cfg), task_id=f"{cid}-SCRIPT",
-                                   model=writer_model, from_role="operator")
+                                   model=dispatch_writer, from_role="operator")
     item_id = f"{cid}-VID"
     pipeline = media_factory.load_pipeline(PROJECT_ROOT)
     item = {
@@ -398,10 +398,16 @@ def done(cdir):
     cid = os.path.basename(cdir)
     item_id = f"{cid}-VID"
     rel = _rel(cdir)
-    with open(os.path.join(cdir, "video.html"), "w", encoding="utf-8") as f:
-        f.write(f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(cid)}</title><style>body{{margin:0;background:#000;display:flex;justify-content:center;align-items:center;height:100vh}}
-video{{max-height:100vh;max-width:100%}}</style></head><body><video src="final.mp4" controls autoplay playsinline loop></video></body></html>""")
+    dur = _duration(final)
+    script_doc = None
+    spath = os.path.join(cdir, "video_script.json")
+    if os.path.exists(spath):
+        try:
+            with open(spath, "r", encoding="utf-8") as sf:
+                script_doc = json.load(sf)
+        except Exception:
+            script_doc = None
+    reels_studio.write_video_player_html(cdir, cid, script=script_doc, duration_sec=dur)
     pipeline = media_factory.load_pipeline(PROJECT_ROOT)
     item = _find(pipeline, item_id)
     if not item:
@@ -409,9 +415,9 @@ video{{max-height:100vh;max-width:100%}}</style></head><body><video src="final.m
                 "createdAt": utc_iso(), "source": "nova"}
         pipeline.setdefault("items", []).insert(0, item)
     item.update({
-        "status": "AWAITING_APPROVAL", "kind": "video", "durationSec": _duration(final),
+        "status": "AWAITING_APPROVAL", "kind": "video", "durationSec": dur,
         "previewUrl": f"/preview/media/{rel}/video.html", "videoUrl": f"/preview/media/{rel}/final.mp4",
-        "engineUsed": f"Kai (director) on Claude {item.get('renderModel', 'sonnet')} + Remotion (script approved by operator)",
+        "engineUsed": f"Kai (director) on {item.get('renderModel', 'sonnet')} + Remotion (script approved by operator)",
         "renderedAt": utc_iso(),
     })
     _save(pipeline)

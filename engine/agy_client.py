@@ -562,7 +562,7 @@ class AgyClient:
                 try:
                     ok, out, raw = self._run_once(account, model, prompt_body, include_tools, target_ws, timeout)
                     if not ok and self.sessions.get(aid):
-                        reason, _ = account_pool.classify_failure(account["kind"], raw)
+                        reason, _ = account_pool.classify_failure(account["kind"], raw, is_gw=account_pool.is_gateway(account))
                         if reason == "error":
                             # Stale/foreign session id -> retry once from a clean session on the same account.
                             print(f"{ts()}♻️  [{self.role.upper()}] Resetting stale session on {aid} and retrying...")
@@ -591,7 +591,7 @@ class AgyClient:
                     print(f"{ts()}⚡ [{self.role.upper()}] {aid} ({model}) | {out.get('num_turns', 1)} turns | +{tot_tk:,} tk")
                     return {"text": out["text"], "function_calls": [], "model": model, "account": aid, "raw": out}
 
-                reason, scope = account_pool.classify_failure(account["kind"], raw)
+                reason, scope = account_pool.classify_failure(account["kind"], raw, is_gw=account_pool.is_gateway(account))
                 secs = account_pool.cooldown_seconds_for(reason, raw, pool_cfg)
                 if scope:
                     target = model if scope == "model" else ("group:" + account_pool.model_group(model)) if scope == "group" else None

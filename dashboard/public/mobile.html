@@ -239,22 +239,26 @@
       </div>
 
       <div class="card" style="border-color:rgba(249,115,22,0.35);">
-        <div class="card-title"><span style="color:#fdba74;">📣 Marketing &amp; Firefly Video (Nova)</span></div>
+        <div class="card-title"><span style="color:#fdba74;">🎬 Reels Studio v2 (9:16 Remotion)</span></div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:9px;">
-          <select id="m-mkt-plat">
-            <option value="tiktok">TikTok 9:16</option>
-            <option value="instagram_reels">IG Reels 9:16</option>
-            <option value="youtube_shorts">YT Shorts 9:16</option>
+          <select id="m-mkt-style">
+            <option value="pixel" selected>Pixel Art (Zeytin)</option>
+            <option value="spotlight">Real App Spotlight</option>
+            <option value="editorial">Modern Editorial</option>
           </select>
-          <select id="m-mkt-tier">
-            <option value="T0">T0 Cloudflare AI</option>
-            <option value="T1" selected>T1 Firefly Video</option>
-            <option value="T2">T2 Firefly + Veo</option>
+          <select id="m-mkt-model">
+            <option value="instant_draft" selected>⚡ Instant Draft (0 Quota)</option>
+            <option value="auto">🤖 AI: Auto Pool</option>
+            <option value="gemini-pro-orchestrator-neon">🤖 Orchestrator Neon</option>
+            <option value="gemini-helium-high">🤖 Gemini Helium</option>
+            <option value="sonnet">🤖 Claude Sonnet</option>
+            <option value="opus">🤖 Claude Opus</option>
           </select>
         </div>
-        <textarea id="m-mkt-inp" placeholder="Describe the 9:16 video reel or social campaign..."></textarea>
-        <button class="btn btn-firefly" style="width:100%;" onclick="sendMobileMkt()">🔥 Generate 9:16 Reel</button>
+        <textarea id="m-mkt-inp" placeholder="9:16 Reels konusunu yazın (örn. Alsancak akşam fırın sürpriz paketi, 1 fiyatına 3 lezzet)..."></textarea>
+        <button class="btn btn-firefly" style="width:100%;" onclick="sendMobileMkt()">🎬 9:16 Reels Senaryosu Oluştur</button>
         <div id="m-mkt-reply" class="reply-box" style="display:none; border-color:rgba(249,115,22,0.35);"></div>
+        <div id="m-reels-queue" style="margin-top:10px; display:flex; flex-direction:column; gap:7px;"></div>
       </div>
     </section>
 
@@ -469,12 +473,35 @@
           <span>🍎 ${esc(p.name.slice(0, 28))}</span><span>Install on iPhone ↗</span>
         </a>
       `).join('');
-      if (reels.length > 0) {
-        appLinksHtml += `<a href="${reels[0].previewUrl}" target="_blank" class="btn btn-firefly" style="text-decoration:none; justify-content:space-between;">
-          <span>🔥 Latest 9:16 Firefly Reel</span><span>Watch ↗</span>
+      const latestVideo = reels.find(r => r.videoUrl) || reels[0];
+      if (latestVideo) {
+        appLinksHtml += `<a href="${latestVideo.previewUrl || latestVideo.videoUrl}" target="_blank" class="btn btn-firefly" style="text-decoration:none; justify-content:space-between;">
+          <span>🎬 Latest 9:16 Reel</span><span>Watch ↗</span>
         </a>`;
       }
       document.getElementById('m-live-apps').innerHTML = appLinksHtml || `<div style="font-size:12px; color:var(--muted);">No frontend screens produced yet.</div>`;
+
+      const rq = document.getElementById('m-reels-queue');
+      if (rq) {
+        rq.innerHTML = reels.slice(0, 6).map(it => {
+          const st = it.status || '';
+          const link = it.videoUrl || it.previewUrl;
+          return `<div class="build-row" style="margin-top:0;">
+            <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:700;">
+              <span style="color:#fdba74;">${esc(it.kind === 'video' ? '9:16 REEL' : (it.kind === 'video_script' ? '9:16 SCRIPT' : 'POSTERS'))}</span>
+              <span style="color:var(--amber);">${esc(st)}</span>
+            </div>
+            <div style="font-size:12px; color:#f8fafc; margin:3px 0 6px;">${esc(it.title)}</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${link ? `<a href="${esc(link)}" target="_blank" class="btn" style="text-decoration:none; padding:6px 10px; font-size:11px;">${it.videoUrl ? '▶ İzle' : '📖 Gör'}</a>` : ''}
+              ${it.videoUrl ? `<a href="${esc(it.videoUrl)}" download class="btn btn-primary" style="text-decoration:none; padding:6px 10px; font-size:11px;">⬇ MP4</a>` : ''}
+              ${st === 'AWAITING_SCRIPT_APPROVAL' ? `<button class="btn btn-green" style="padding:6px 10px; font-size:11px;" onclick="mobileMediaAct({action:'fast_render',id:'${esc(it.id)}'})">⚡ Fast Render</button>
+                <button class="btn" style="padding:6px 10px; font-size:11px;" onclick="mobileMediaAct({action:'approve_script',id:'${esc(it.id)}',model:'auto'})">🎬 Kai</button>` : ''}
+              ${st === 'AWAITING_APPROVAL' ? `<button class="btn btn-green" style="padding:6px 10px; font-size:11px;" onclick="mobileMediaAct({action:'approve',id:'${esc(it.id)}'})">✓ Onayla</button>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+      }
 
       const builds = st.mobileBridge?.builds || [];
       document.getElementById('m-builds-list').innerHTML = builds.map(b => `
@@ -577,17 +604,32 @@
       });
     }
 
+    function mobileMediaAct(payload) {
+      const b = document.getElementById('m-mkt-reply');
+      apiFetch('/api/media', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      }).then(r => {
+        if (r.state) renderState(r.state);
+        if (b) {
+          b.style.display = 'block';
+          b.innerText = r.result?.ok ? `✅ Reels Studio: ${r.result.status || 'Hazır'}` : `⚠️ ${r.result?.error || r.error || 'İşlem tamamlandı'}`;
+        }
+      });
+    }
+
     function sendMobileMkt() {
       const el = document.getElementById('m-mkt-inp');
       const txt = el.value.trim();
       if (!txt) return;
       el.value = '';
-      postAct('media', {
-        action: 'media_prompt',
-        command: txt,
-        platform: document.getElementById('m-mkt-plat').value,
-        tier: document.getElementById('m-mkt-tier').value
-      });
+      const style = document.getElementById('m-mkt-style').value;
+      const pick = document.getElementById('m-mkt-model').value;
+      if (pick === 'instant_draft') {
+        mobileMediaAct({ action: 'instant_draft', brief: txt, style, duration: 16 });
+      } else {
+        mobileMediaAct({ action: 'brief', brief: txt, model: pick });
+      }
     }
 
     function triggerBuild(kind) {

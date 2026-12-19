@@ -715,9 +715,13 @@ def plan_candidates(role, model_override=None, allowed_models=None, cfg=None, st
         if key in seen:
             continue
         seen.add(key)
-        if cooldown_remaining(state, a["id"], model) > 0:
-            continue
-        if is_gateway(a) and not gateway_up(a):
+        if is_gateway(a):
+            if not gateway_up(a):
+                continue
+            # A reachable gateway has no interactive OAuth login: ignore any stale 7-day `needs_login` park.
+            if not account_needs_login(state, a["id"]) and cooldown_remaining(state, a["id"], model) > 0:
+                continue
+        elif cooldown_remaining(state, a["id"], model) > 0:
             continue
         remaining = quota_remaining(state, a["id"], model)
         if remaining is not None and remaining < min_remaining.get((prio, model), 0.02):
@@ -744,15 +748,18 @@ def earliest_cooldown_expiry(state=None):
 _RETRY_RE = re.compile(r"(?:retry|reset|try again)[^0-9]{0,24}(\d+)\s*(s|sec|secs|seconds|m|min|mins|minutes|h|hr|hours)\b", re.I)
 
 
-def classify_failure(kind, text):
-    """Map CLI stderr/stdout to (reason, cooldown_scope) where scope is 'model' | 'account' | None."""
+def classify_failure(kind, text, is_gw=False):
+    """Map CLI stderr/stdout to (reason, cooldown_scope) where scope is 'model' | 'group' | 'account' | None."""
     t = (text or "").lower()
     if "could not refresh its sign-in" in t:
         return "auth_transient", "account"
     if any(k in t for k in ("please sign in", "not signed in", "not logged in", "login required", "unauthenticated", "authentication failed", "invalid api key", "run /login")):
+        # Gateway routers (FreeLLMAPI) rotate multiple upstream keys: one bad upstream key is transient, never a 7-day login park.
+        if is_gw:
+            return "error", None
         return "needs_login", "account"
     if kind == "claude_cli" and any(k in t for k in ("usage limit", "rate limit", "limit reached", "overloaded", "429")):
-        return "claude_limit", "account"
+        return ("error", None) if is_gw else ("claude_limit", "account")
     if any(k in t for k in ("resource_exhausted", "quota", "exhausted", "429", "rate limit", "too many requests")):
         return "quota", "group"
     if any(k in t for k in ("model not found", "unknown model", "invalid model", "unsupported model", "not available for")):
@@ -965,14 +972,20 @@ def _agy_logged_in_since(env, since):
 
 
 def unpark_signed_in_accounts(cfg=None, state_path=None):
-    """Clear `needs_login` for agy accounts whose profile signed in after they were parked.
-
-    The login Terminal clears the cooldown itself, but only if the window stays open until agy exits."""
+    """Clear `needs_login` for agy accounts whose profile signed in after they were parked,
+    and for gateway accounts (FreeLLMAPI) as soon as the gateway is reachable."""
     cfg = cfg or load_config()
     st = read_state(state_path)
     freed = []
     for a in cfg.get("accounts", []):
-        if a.get("kind") != "agy" or not account_needs_login(st, a["id"]):
+        if not account_needs_login(st, a["id"]):
+            continue
+        if is_gateway(a):
+            if gateway_up(a):
+                clear_cooldowns(a["id"], state_path=state_path)
+                freed.append(a["id"])
+            continue
+        if a.get("kind") != "agy":
             continue
         cd = st["cooldowns"].get(_cd_key(a["id"], "*")) or {}
         if _agy_logged_in_since(env_for_account(a), float(cd.get("setAt") or 0)):

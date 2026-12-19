@@ -1009,7 +1009,9 @@ class TestMarketingRoles(unittest.TestCase):
     def test_logged_out_agy_is_stopped_and_gateway_uses_pinned_slots(self):
         from unittest import mock
         import stat
-        with tempfile.TemporaryDirectory() as home:
+        with tempfile.TemporaryDirectory() as home, \
+                mock.patch.object(account_pool, "AGY_LOGIN_TABS_PATH", os.path.join(home, "tabs.json")), \
+                mock.patch.object(account_pool, "_network_up", return_value=True):
             logdir = os.path.join(home, ".gemini", "antigravity-cli", "log")
             os.makedirs(logdir)
             fake = os.path.join(home, "agy")
@@ -1032,7 +1034,9 @@ class TestMarketingRoles(unittest.TestCase):
                     f.write("I unifiedOAuth: authenticated successfully (awaiting plan selection)\n")
                 self.assertEqual(account_pool.unpark_signed_in_accounts({"accounts": [acc]}, state_path=st_path), ["p1"])
         # A login that only failed to refresh (no network, keychain timeout) must not park the account for days.
-        with tempfile.TemporaryDirectory() as home:
+        with tempfile.TemporaryDirectory() as home, \
+                mock.patch.object(account_pool, "AGY_LOGIN_TABS_PATH", os.path.join(home, "tabs.json")), \
+                mock.patch.object(account_pool, "_network_up", return_value=True):
             os.makedirs(os.path.join(home, ".gemini", "antigravity-cli", "log"))
             fake = os.path.join(home, "agy")
             with open(fake, "w") as f:
@@ -1219,6 +1223,98 @@ class TestMarketingRoles(unittest.TestCase):
                              capture_output=True, text=True, timeout=15)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertNotIn('"ok": false', out.stdout)
+
+    def test_freellm_gateway_never_parks_7_days_and_auto_unparks_when_up(self):
+        from unittest import mock
+        # Upstream provider key error on a gateway must be transient ('error'), never 7-day 'needs_login'
+        self.assertEqual(account_pool.classify_failure("claude_cli", "Error: invalid api key", is_gw=True), ("error", None))
+        self.assertEqual(account_pool.classify_failure("claude_cli", "Error: invalid api key", is_gw=False)[0], "needs_login")
+        with tempfile.TemporaryDirectory() as tmp:
+            sp = os.path.join(tmp, "state.json")
+            gw = {"id": "freellm", "kind": "claude_cli", "plan": "gateway", "enabled": True,
+                  "gateway": {"baseUrl": "http://127.0.0.1:31415", "keyEnv": "FREELLMAPI_KEY"}}
+            cfg = {"accounts": [gw], "routing": {"qa": [{"use": "freellm", "model": "opus"}]}}
+            account_pool.set_cooldown("freellm", None, "needs_login", 604800, state_path=sp)
+            with mock.patch.object(account_pool, "gateway_up", return_value=True):
+                freed = account_pool.unpark_signed_in_accounts(cfg, state_path=sp)
+                self.assertEqual(freed, ["freellm"])
+                st = account_pool.read_state(sp)
+                cands = account_pool.plan_candidates("qa", cfg=cfg, state=st)
+                self.assertEqual(len(cands), 1)
+                self.assertEqual(cands[0]["account"]["id"], "freellm")
+
+    def test_reels_studio_v2_draft_edit_stage_and_render_flow(self):
+        import subprocess
+        import reels_studio
+        with _TempMarketingEnv() as t:
+            orig_rs = (reels_studio.PROJECT_ROOT, reels_studio.PREVIEWS_DIR, reels_studio.REMOTION_PUBLIC_DIR)
+            reels_studio.PROJECT_ROOT = t
+            reels_studio.PREVIEWS_DIR = os.path.join(t, "collaboration", "media", "previews")
+            reels_studio.REMOTION_PUBLIC_DIR = os.path.join(t, "remotion_public")
+            try:
+                # 1. Instant 0-quota draft creates valid Turkish 9:16 script + pipeline item immediately
+                draft = reels_studio.create_instant_draft("Alsancak akşam fırın sürpriz paketi", style="pixel", duration=16)
+                self.assertTrue(draft["ok"], draft)
+                item_id = draft["id"]
+                self.assertEqual(draft["status"], "AWAITING_SCRIPT_APPROVAL")
+
+                # 2. Load & inline-edit script scenes, theme, and CTA
+                loaded = reels_studio.get_script(item_id)
+                self.assertTrue(loaded["ok"])
+                self.assertEqual(loaded["script"]["style"], "pixel")
+                self.assertGreaterEqual(len(loaded["script"]["scenes"]), 4)
+
+                edited_scenes = list(loaded["script"]["scenes"])
+                edited_scenes[0] = dict(edited_scenes[0], on_screen="1 fiyatına 3 sıcak lezzet", duration=4, badge="%60 indirim")
+                saved = reels_studio.save_script(item_id, {
+                    "title": "Alsancak Akşam Fırın Paketi",
+                    "style": "spotlight",
+                    "cta": "Zeytin'den Ayırt",
+                    "scenes": edited_scenes,
+                })
+                self.assertTrue(saved["ok"], saved)
+                reloaded = reels_studio.get_script(item_id)
+                self.assertEqual(reloaded["script"]["title"], "Alsancak Akşam Fırın Paketi")
+                self.assertEqual(reloaded["script"]["style"], "spotlight")
+                self.assertEqual(reloaded["script"]["scenes"][0]["badge"], "%60 indirim")
+
+                # 3. Stage Remotion props for UniversalReel.tsx
+                cdir = saved["campaignDirAbs"]
+                props_info = reels_studio.stage_remotion_props(cdir, reloaded["script"])
+                self.assertTrue(os.path.exists(props_info["propsPath"]))
+                props_doc = _load(props_info["propsPath"])
+                self.assertEqual(props_doc["theme"], "spotlight")
+                self.assertEqual(props_doc["cta"], "Zeytin'den Ayırt")
+                self.assertEqual(props_doc["scenes"][0]["onScreen"], "1 fiyatına 3 sıcak lezzet")
+
+                # 4. Orchestrator & Helium models are accepted by media_actions.js and video_script.py
+                vs = __import__("video_script")
+                self.assertEqual(vs.normalize_model("gemini-pro-orchestrator-neon"), "gemini-pro-orchestrator-neon")
+                self.assertEqual(vs.normalize_model("gemini-helium-high"), "gemini-helium-high")
+                self.assertEqual(vs.normalize_model("auto"), "auto")
+                self.assertEqual(vs.normalize_model("gpt-9"), "sonnet")
+            finally:
+                (reels_studio.PROJECT_ROOT, reels_studio.PREVIEWS_DIR, reels_studio.REMOTION_PUBLIC_DIR) = orig_rs
+
+        js = ("const m=require(process.argv[1]);console.log(JSON.stringify(["
+              "m.mediaActionCommand({action:'approve_script',id:'MKT-1-VID',model:'gemini-pro-orchestrator-neon'}),"
+              "m.mediaActionCommand({action:'fast_render',id:'MKT-1-VID'}),"
+              "m.mediaActionCommand({action:'instant_draft',brief:'Alsancak fırın paketi',style:'pixel'})]))")
+        out = subprocess.run(["node", "-e", js, os.path.join(PROJECT_ROOT, "dashboard", "media_actions.js")],
+                             capture_output=True, text=True, timeout=20)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        cmd_orch, cmd_fast, cmd_draft = json.loads(out.stdout)
+        self.assertIn('approve "MKT-1-VID" "gemini-pro-orchestrator-neon"', cmd_orch)
+        self.assertIn("reels_studio.py", cmd_fast)
+        self.assertIn("reels_studio.py", cmd_draft)
+
+        # 5. Verify tracked UniversalReel template & Mobile Reels Studio UI (no retired Firefly selector)
+        with open(os.path.join(ENGINE_DIR, "remotion_templates", "UniversalReel.tsx"), encoding="utf-8") as f:
+            self.assertIn("export const UniversalReel", f.read())
+        with open(os.path.join(PROJECT_ROOT, "dashboard", "public", "mobile.html"), encoding="utf-8") as f:
+            mob = f.read()
+        self.assertIn("Reels Studio", mob)
+        self.assertNotIn("T1 Firefly Video", mob)
 
 
 if __name__ == "__main__":

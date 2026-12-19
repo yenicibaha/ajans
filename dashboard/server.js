@@ -2366,6 +2366,53 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Reels Studio v2 Script Inspector & Inline Scene Editor API (GET / POST /api/reels/script)
+  if (parsedUrl === '/api/reels/script') {
+    const rsScript = path.join(PROJECT_DIR, 'engine', 'reels_studio.py');
+    if (req.method === 'GET') {
+      const id = String(urlObj.searchParams.get('id') || '').replace(/[^A-Za-z0-9_-]/g, '');
+      if (!id) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: false, error: 'Missing script id' }));
+        return;
+      }
+      execFile('python3', [rsScript, 'get', id], { cwd: PROJECT_DIR, timeout: 10000 }, (err, stdout) => {
+        let out = { ok: false, error: (err && err.message) || 'Failed to read script' };
+        try { out = JSON.parse(String(stdout || '').trim()); } catch (e) {}
+        res.writeHead(out.ok ? 200 : 404, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify(out));
+      });
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', chunk => { if (body.length < 65536) body += chunk; });
+      req.on('end', () => {
+        let p = {};
+        try { p = JSON.parse(body || '{}'); } catch (e) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }));
+          return;
+        }
+        const id = String(p.id || '').replace(/[^A-Za-z0-9_-]/g, '');
+        if (!id || !p.script || typeof p.script !== 'object') {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: 'Missing id or script payload' }));
+          return;
+        }
+        execFile('python3', [rsScript, 'save', id, JSON.stringify(p.script)], { cwd: PROJECT_DIR, timeout: 15000 }, (err, stdout) => {
+          let out = { ok: false, error: (err && err.message) || 'Failed to save script' };
+          try { out = JSON.parse(String(stdout || '').trim()); } catch (e) {}
+          const st = computeStateSnapshot(lastTmuxActive);
+          cachedStateJson = JSON.stringify(st);
+          res.writeHead(out.ok ? 200 : 400, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: Boolean(out.ok), result: out, state: st }));
+        });
+      });
+      return;
+    }
+  }
+
   // Serve marketing previews: posters, scripts and rendered videos (/preview/media/...)
   if (parsedUrl.startsWith('/preview/media/')) {
     const rel = parsedUrl.slice('/preview/media/'.length);

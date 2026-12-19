@@ -805,13 +805,13 @@
         </div>
       </div>
 
-      <!-- 3. Marketing: approvals first (video scripts, posters, final videos) -->
+      <!-- 3. Reels Studio & Marketing: approvals first (video scripts, posters, final videos) -->
       <div class="card firefly-card" data-panel="marketing">
         <div class="card-head" style="margin-bottom:5px;">
-          <span class="card-title" style="color:#fdba74;">Marketing · Nova, Iris, Kai</span>
-          <button class="btn btn-firefly" style="padding:2px 8px; font-size:10.5px;" onclick="toggleMarketingDrawer(true)">+ Video brief</button>
+          <span class="card-title" style="color:#fdba74;">🎬 Reels Studio · Marketing · Nova, Iris, Kai</span>
+          <button class="btn btn-firefly" style="padding:2px 8px; font-size:10.5px;" onclick="toggleMarketingDrawer(true)">+ New Reel</button>
         </div>
-        <div id="firefly-meta" style="font-size:10px; color:var(--muted);">Scripts, posters and videos wait here for your approval</div>
+        <div id="firefly-meta" style="font-size:10px; color:var(--muted);">9:16 Remotion Reels Studio — draft, edit scenes, Fast Render or Kai Director</div>
         <div id="media-feed"></div>
       </div>
 
@@ -918,35 +918,100 @@
     <div id="leo-prompt-history" class="prompt-hist-box"></div>
   </div>
 
-  <!-- COLLAPSIBLE MARKETING & FIREFLY VIDEO PROMPT DRAWER -->
+  <!-- COLLAPSIBLE REELS STUDIO v2 & MARKETING DRAWER -->
   <div id="marketing-drawer" class="leo-drawer" style="border-color: rgba(249, 115, 22, 0.45);">
     <div class="leo-head">
       <div class="leo-head-left">
-        <span>Marketing · video brief to a Claude-written script</span>
+        <span>🎬 Reels Studio v2 · 9:16 Remotion + FreeLLM TTS</span>
         <span id="mkt-status-badge" class="leo-badge">• Ready</span>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">
-        <select id="mkt-mode" class="ctrl-select" style="padding:2px 6px; font-size:10.5px;" title="Video brief: Claude writes a script that waits for your approval. Message: plain instruction to Nova.">
-          <option value="video" selected>Video brief → script</option>
-          <option value="nova">Message to Nova</option>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <select id="mkt-mode" class="ctrl-select" style="padding:2px 6px; font-size:10.5px;" title="Instant Draft: 0-quota editable script in 1s. AI Script: Nova writes script on selected model.">
+          <option value="instant_draft" selected>⚡ Instant Draft (0 Quota)</option>
+          <option value="video">🤖 AI Script Brief</option>
+          <option value="nova">📣 Message to Nova</option>
         </select>
-        <select id="mkt-script-model" class="ctrl-select" style="padding:2px 6px; font-size:10.5px;" title="Claude model that writes the script">
-          <option value="sonnet" selected>Script: Sonnet</option>
-          <option value="opus">Script: Opus</option>
+        <select id="mkt-reel-style" class="ctrl-select" style="padding:2px 6px; font-size:10.5px;" title="Visual theme for UniversalReel Remotion engine">
+          <option value="pixel" selected>Theme: Pixel Art</option>
+          <option value="spotlight">Theme: Real App Spotlight</option>
+          <option value="editorial">Theme: Modern Editorial</option>
+        </select>
+        <select id="mkt-reel-dur" class="ctrl-select" style="padding:2px 6px; font-size:10.5px;" title="Target Reel duration">
+          <option value="16" selected>16s (4 Scenes)</option>
+          <option value="20">20s</option>
+          <option value="28">28s</option>
+        </select>
+        <select id="mkt-script-model" class="ctrl-select" style="padding:2px 6px; font-size:10.5px;" title="Model used when AI Script Brief is selected">
+          <option value="auto" selected>AI: Auto Pool</option>
+          <option value="gemini-pro-orchestrator-neon">Orchestrator (Neon)</option>
+          <option value="gemini-pro-orchestrator">Orchestrator (Carbon)</option>
+          <option value="gemini-helium-high">Gemini Helium High</option>
+          <option value="sonnet">Claude Sonnet</option>
+          <option value="opus">Claude Opus</option>
         </select>
         <button class="btn btn-icon" style="padding:2px 7px;" onclick="toggleMarketingDrawer(false)">✕</button>
       </div>
     </div>
     <div class="leo-form">
-      <textarea id="marketing-prompt-input" placeholder="Describe the video you want (Turkish is fine). Claude writes a script; it appears at the top of the Marketing card for your approval. Enter to send, Shift+Enter for a new line." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMarketingPrompt(); }"></textarea>
-      <button class="btn btn-firefly" style="height:42px; padding:0 15px;" onclick="sendMarketingPrompt()">Send</button>
+      <textarea id="marketing-prompt-input" placeholder="9:16 Reels konusunu yazın (örn. Alsancak akşam fırın sürpriz paketi, 1 fiyatına 3 lezzet). Anında Taslak seçiliyse 1 saniyede düzenlenebilir senaryo oluşur; Enter ile gönder..." onkeydown="if(event.key==='Enter' && !event.shiftKey) { event.preventDefault(); sendMarketingPrompt(); }"></textarea>
+      <button class="btn btn-firefly" style="height:42px; padding:0 15px;" onclick="sendMarketingPrompt()">Create</button>
     </div>
     <div id="mkt-reply-box" class="leo-reply" style="border-color: rgba(249, 115, 22, 0.3);">
       <div class="leo-reply-meta" style="color:#fdba74;">
-        <span>Marketing Team Output</span>
+        <span>Reels Studio Output</span>
         <span id="mkt-reply-time" style="color:var(--muted); font-weight:400;"></span>
       </div>
       <div id="mkt-reply-text" style="white-space:pre-wrap;"></div>
+    </div>
+  </div>
+
+  <!-- REELS STUDIO INLINE SCENE EDITOR MODAL -->
+  <div id="reels-editor-modal" class="modal-backdrop" onclick="if(event.target===this)closeReelsEditor()">
+    <div class="modal-box" style="width:min(760px, 95vw); max-height:90vh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="font-size:15px; color:#fdba74;">🎬 Reels Studio — Senaryo &amp; Sahne Düzenleyici</h3>
+        <button class="btn btn-icon" onclick="closeReelsEditor()">✕</button>
+      </div>
+      <input type="hidden" id="re-item-id" value="">
+      <div style="display:grid; grid-template-columns:1.6fr 1fr 1fr; gap:8px; margin-bottom:10px;">
+        <div>
+          <label style="font-size:10px; color:var(--muted); display:block; margin-bottom:3px;">BAŞLIK</label>
+          <input id="re-title" type="text" style="width:100%; background:#080a10; border:1px solid var(--border); border-radius:7px; color:#fff; padding:7px 9px; font-size:12px;">
+        </div>
+        <div>
+          <label style="font-size:10px; color:var(--muted); display:block; margin-bottom:3px;">GÖRSEL TEMA</label>
+          <select id="re-style" class="ctrl-select" style="width:100%; padding:7px 8px; font-size:12px;">
+            <option value="pixel">Pixel Art (Zeytin)</option>
+            <option value="spotlight">Real App Spotlight</option>
+            <option value="editorial">Modern Editorial</option>
+          </select>
+        </div>
+        <div>
+          <label style="font-size:10px; color:var(--muted); display:block; margin-bottom:3px;">KAPANIŞ CTA</label>
+          <input id="re-cta" type="text" style="width:100%; background:#080a10; border:1px solid var(--border); border-radius:7px; color:#fff; padding:7px 9px; font-size:12px;">
+        </div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase;">Sahneler (3–8 Sahne • Ekran metni ≤8 kelime)</span>
+        <button class="mini-btn go" onclick="addReelsEditorScene()">+ Sahne Ekle</button>
+      </div>
+      <div id="re-scenes-list" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
+      <div style="display:grid; grid-template-columns:1.4fr 1fr; gap:8px; margin-bottom:12px;">
+        <div>
+          <label style="font-size:10px; color:var(--muted); display:block; margin-bottom:3px;">INSTAGRAM / TIKTOK AÇIKLAMA</label>
+          <input id="re-caption" type="text" style="width:100%; background:#080a10; border:1px solid var(--border); border-radius:7px; color:#fff; padding:7px 9px; font-size:11.5px;">
+        </div>
+        <div>
+          <label style="font-size:10px; color:var(--muted); display:block; margin-bottom:3px;">HASHTAGLER</label>
+          <input id="re-hashtags" type="text" style="width:100%; background:#080a10; border:1px solid var(--border); border-radius:7px; color:#fff; padding:7px 9px; font-size:11.5px;">
+        </div>
+      </div>
+      <div id="re-msg" style="font-size:11.5px; color:var(--amber); margin-bottom:8px;"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+        <button class="btn" onclick="closeReelsEditor()">İptal</button>
+        <button class="btn btn-primary" onclick="saveReelsEditor(false)">💾 Senaryoyu Kaydet</button>
+        <button class="btn btn-green" onclick="saveReelsEditor(true)">⚡ Kaydet &amp; Hızlı Render (Remotion)</button>
+      </div>
     </div>
   </div>
 
@@ -1983,31 +2048,40 @@
       const st = it.status || '';
       const label = MEDIA_STATUS_LABEL[st === 'SCRIPT_APPROVED' && it.assetsPending ? 'PREPARING' : st] || st;
       const good = ['APPROVED', 'PUBLISHED'].includes(st);
-      const who = it.renderModel ? ` • Kai on ${escapeHtml(it.renderModel)}` : '';
-      const kindLabel = it.kind === 'video_script' ? 'VIDEO SCRIPT' : (it.kind === 'posters' ? 'POSTERS' : (it.kind === 'video' ? 'VIDEO' : String(it.platform || '').toUpperCase()));
+      const who = it.renderModel ? ` • ${escapeHtml(shortModel(it.renderModel))}` : '';
+      const kindLabel = it.kind === 'video_script' ? '9:16 SCRIPT' : (it.kind === 'posters' ? 'POSTERS' : (it.kind === 'video' ? '9:16 REEL' : String(it.platform || '').toUpperCase()));
       const playBtn = it.videoUrl
-        ? `<button class="mini-btn" style="color:var(--green);" onclick="openMediaReelPreview('${escapeHtml(it.title)}', '${escapeHtml(it.previewUrl || it.videoUrl)}')">▶ Play</button>`
+        ? `<button class="mini-btn" style="color:var(--green);" onclick="openMediaReelPreview('${escapeHtml(it.title)}', '${escapeHtml(it.previewUrl || it.videoUrl)}')">▶ Play</button>
+           <a class="mini-btn" style="text-decoration:none; color:#38bdf8;" href="${escapeHtml(it.videoUrl)}" download>⬇ MP4</a>`
         : '';
       const previewBtn = it.previewUrl && !it.videoUrl
-        ? `<button class="mini-btn" onclick="openMediaReelPreview('${escapeHtml(it.title)}', '${escapeHtml(it.previewUrl)}')">${st === 'AWAITING_SCRIPT_APPROVAL' ? 'Read script' : (it.kind === 'posters' ? 'View posters' : 'Preview')}</button>`
+        ? `<button class="mini-btn" onclick="openMediaReelPreview('${escapeHtml(it.title)}', '${escapeHtml(it.previewUrl)}')">${st === 'AWAITING_SCRIPT_APPROVAL' ? 'Read' : (it.kind === 'posters' ? 'Posters' : 'Preview')}</button>`
+        : '';
+      const editBtn = (it.kind === 'video_script' || st === 'AWAITING_SCRIPT_APPROVAL')
+        ? `<button class="mini-btn" onclick="openReelsEditor('${escapeHtml(it.id)}')" title="Edit scenes, badges, theme and CTA">✏️ Edit</button>`
         : '';
       return `
         <div class="reel-item" data-id="${escapeHtml(it.id)}">
           <div class="reel-top">
-            <strong style="color:#fdba74;">${escapeHtml(kindLabel)}${it.aspectRatio ? ' • ' + escapeHtml(it.aspectRatio) : ''}</strong>
+            <strong style="color:#fdba74;">${escapeHtml(kindLabel)}${it.style ? ' • ' + escapeHtml(it.style) : (it.aspectRatio ? ' • ' + escapeHtml(it.aspectRatio) : '')}</strong>
             <span style="font-family:var(--mono); font-size:9.5px; color:${good ? 'var(--green)' : 'var(--amber)'};">${escapeHtml(label)}</span>
           </div>
           <div style="color:#e2e8f0; margin-bottom:2px;">${escapeHtml(it.title)}</div>
           <div style="color:var(--muted); font-size:9.5px;">${it.durationSec ? it.durationSec + 's • ' : ''}${escapeHtml(it.source || '')}${who}</div>
-          <div class="reel-actions">
-            ${playBtn}${previewBtn}
+          <div class="reel-actions" style="flex-wrap:wrap;">
+            ${playBtn}${previewBtn}${editBtn}
             ${st === 'AWAITING_SCRIPT_APPROVAL' ? `
-              <select class="ctrl-select render-model" style="padding:1px 4px; font-size:10px;" title="Claude model Kai uses to build this video">
-                <option value="sonnet" selected>Sonnet</option>
+              <button class="mini-btn go" title="Direct UniversalReel Remotion render (0 coding tokens + FreeLLM TTS)" onclick="postMediaAction({ action: 'fast_render', id: '${escapeHtml(it.id)}' })">⚡ Fast Render</button>
+              <select class="ctrl-select render-model" style="padding:1px 4px; font-size:10px;" title="AI model Kai uses for custom Remotion render">
+                <option value="auto" selected>Auto Pool</option>
+                <option value="gemini-pro-orchestrator-neon">Orchestrator Neon</option>
+                <option value="gemini-pro-orchestrator">Orchestrator Carbon</option>
+                <option value="gemini-helium-high">Helium High</option>
+                <option value="sonnet">Sonnet</option>
                 <option value="opus">Opus</option>
               </select>
-              <button class="mini-btn" style="color:var(--green);" title="Kai renders it on Claude with Remotion" onclick="approveScript('${escapeHtml(it.id)}', this)">Approve script</button>
-              <button class="mini-btn" style="color:var(--red);" onclick="decideMediaItem('${escapeHtml(it.id)}', 'reject_script')">Reject</button>
+              <button class="mini-btn" style="color:var(--green);" title="Kai builds a bespoke Remotion composition" onclick="approveScript('${escapeHtml(it.id)}', this)">🎬 Kai</button>
+              <button class="mini-btn" style="color:var(--red);" onclick="decideMediaItem('${escapeHtml(it.id)}', 'reject_script')">✕</button>
             ` : ''}
             ${st === 'AWAITING_APPROVAL' ? `
               <button class="mini-btn" style="color:var(--green);" onclick="decideMediaItem('${escapeHtml(it.id)}', 'approve')">Approve</button>
@@ -2068,8 +2142,86 @@
     function approveScript(id, btn) {
       const row = btn && btn.closest('.reel-item');
       const sel = row ? row.querySelector('.render-model') : null;
-      const model = sel && sel.value === 'opus' ? 'opus' : 'sonnet';
+      const model = sel && sel.value ? sel.value : 'auto';
       postMediaAction({ action: 'approve_script', id, model });
+    }
+
+    let reelsEditorScenes = [];
+    function renderReelsEditorScenes() {
+      const box = document.getElementById('re-scenes-list');
+      if (!box) return;
+      box.innerHTML = reelsEditorScenes.map((s, i) => `
+        <div style="background:#0b0f17; border:1px solid var(--border); border-radius:9px; padding:9px; display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:11px; color:#86efac;">SAHNE ${i + 1}</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <label style="font-size:10px; color:var(--muted);">Süre (sn):</label>
+              <input type="number" min="2" max="15" step="0.5" value="${Number(s.duration || 3.5)}" onchange="reelsEditorScenes[${i}].duration=Number(this.value||3.5)" style="width:58px; background:#06080d; border:1px solid var(--border); border-radius:6px; color:#fff; padding:3px 6px; font-size:11px;">
+              ${reelsEditorScenes.length > 3 ? `<button class="mini-btn" style="color:var(--red);" onclick="reelsEditorScenes.splice(${i},1);renderReelsEditorScenes();">Sil</button>` : ''}
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:2fr 1fr; gap:6px;">
+            <input type="text" placeholder="Ekran metni (≤8 kelime)" value="${escHtml(s.on_screen || '')}" oninput="reelsEditorScenes[${i}].on_screen=this.value" style="background:#06080d; border:1px solid var(--border); border-radius:6px; color:#fff; padding:6px 8px; font-size:12px; font-weight:700;">
+            <input type="text" placeholder="Rozet (opsiyonel, örn. %60 indirim)" value="${escHtml(s.badge || '')}" oninput="reelsEditorScenes[${i}].badge=this.value" style="background:#06080d; border:1px solid var(--border); border-radius:6px; color:#fdba74; padding:6px 8px; font-size:11.5px;">
+          </div>
+          <input type="text" placeholder="Seslendirme (FreeLLM TTS cümlesi)" value="${escHtml(s.voiceover || '')}" oninput="reelsEditorScenes[${i}].voiceover=this.value" style="background:#06080d; border:1px solid var(--border); border-radius:6px; color:#cbd5e1; padding:6px 8px; font-size:11.5px;">
+          <input type="text" placeholder="Görsel sahne tanımı" value="${escHtml(s.visual || '')}" oninput="reelsEditorScenes[${i}].visual=this.value" style="background:#06080d; border:1px solid var(--border); border-radius:6px; color:#94a3b8; padding:5px 8px; font-size:11px;">
+        </div>
+      `).join('');
+    }
+    function addReelsEditorScene() {
+      if (reelsEditorScenes.length >= 8) return alert('En fazla 8 sahne eklenebilir.');
+      reelsEditorScenes.push({ duration: 3.5, on_screen: 'Yeni sahne başlığı', voiceover: '', visual: 'Marka görsel sahnesi', badge: '' });
+      renderReelsEditorScenes();
+    }
+    function openReelsEditor(id) {
+      document.getElementById('re-msg').innerText = '⏳ Senaryo yükleniyor...';
+      document.getElementById('reels-editor-modal').classList.add('open');
+      fetch('/api/reels/script?id=' + encodeURIComponent(id))
+        .then(r => r.json())
+        .then(d => {
+          if (!d.ok) { document.getElementById('re-msg').innerText = '⚠️ ' + (d.error || 'Senaryo okunamadı'); return; }
+          const sc = d.script || {};
+          document.getElementById('re-item-id').value = d.id;
+          document.getElementById('re-title').value = sc.title || '';
+          document.getElementById('re-style').value = sc.style || 'pixel';
+          document.getElementById('re-cta').value = sc.cta || '';
+          const caps = sc.captions || {};
+          document.getElementById('re-caption').value = caps.instagram || caps.tiktok || '';
+          document.getElementById('re-hashtags').value = (sc.hashtags || []).join(' ');
+          reelsEditorScenes = (sc.scenes || []).map(x => ({ ...x }));
+          renderReelsEditorScenes();
+          document.getElementById('re-msg').innerText = '';
+        })
+        .catch(e => { document.getElementById('re-msg').innerText = '⚠️ ' + e.message; });
+    }
+    function closeReelsEditor() {
+      document.getElementById('reels-editor-modal').classList.remove('open');
+    }
+    function saveReelsEditor(andRender) {
+      const id = document.getElementById('re-item-id').value;
+      const msg = document.getElementById('re-msg');
+      msg.innerText = '⏳ Kaydediliyor...';
+      const payload = {
+        id,
+        script: {
+          title: document.getElementById('re-title').value.trim(),
+          style: document.getElementById('re-style').value,
+          cta: document.getElementById('re-cta').value.trim(),
+          caption: document.getElementById('re-caption').value.trim(),
+          hashtags: document.getElementById('re-hashtags').value.trim(),
+          scenes: reelsEditorScenes
+        }
+      };
+      fetch('/api/reels/script', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(r => r.json())
+        .then(d => {
+          if (d.state) applyStatePayload(d.state);
+          if (!d.ok) { msg.innerText = '⚠️ ' + ((d.result && d.result.error) || d.error || 'Kaydedilemedi'); return; }
+          closeReelsEditor();
+          if (andRender) postMediaAction({ action: 'fast_render', id });
+        })
+        .catch(e => { msg.innerText = '⚠️ ' + e.message; });
     }
 
     function decideMediaItem(id, action) {
@@ -3091,14 +3243,25 @@
       if (!txt) return;
       const mode = document.getElementById('mkt-mode').value;
       const model = document.getElementById('mkt-script-model').value;
+      const styleEl = document.getElementById('mkt-reel-style');
+      const durEl = document.getElementById('mkt-reel-dur');
+      const style = styleEl ? styleEl.value : 'pixel';
+      const duration = durEl ? Number(durEl.value || 16) : 16;
       const badge = document.getElementById('mkt-status-badge');
       inp.value = '';
       badge.style.color = '#fb923c';
-      if (mode === 'video') {
-        badge.innerText = '• Claude is writing the script...';
+      if (mode === 'instant_draft') {
+        badge.innerText = '• Creating instant 9:16 draft...';
+        postMediaAction({ action: 'instant_draft', brief: txt, style, duration }).then(res => {
+          const r = (res && res.result) || {};
+          badge.innerText = r.ok ? '• Draft ready! Click ✏️ Edit or ⚡ Fast Render in the Reels Studio card' : '• ' + (r.error || 'Draft failed');
+          if (r.ok && r.id) openReelsEditor(r.id);
+        }).catch(err => { badge.innerText = '• ' + err.message; });
+      } else if (mode === 'video') {
+        badge.innerText = '• AI is writing the script...';
         postMediaAction({ action: 'brief', brief: txt, model }).then(res => {
           const r = (res && res.result) || {};
-          badge.innerText = r.ok ? '• Script requested — it will appear at the top of the Marketing card' : '• ' + (r.error || 'Brief failed');
+          badge.innerText = r.ok ? '• Script requested — it will appear at the top of the Reels Studio card' : '• ' + (r.error || 'Brief failed');
         }).catch(err => { badge.innerText = '• ' + err.message; });
       } else {
         badge.innerText = '• Sent to Nova';
