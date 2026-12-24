@@ -24,6 +24,9 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Install Python packages used by the tests
+        run: python3 -m pip install pillow
+
       - name: Run Multi-AI Engine Unit Tests
         run: python3 tests/test_multi_ai_engine.py
 
