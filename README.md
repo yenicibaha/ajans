@@ -1,4 +1,8 @@
-# AJANS
+<p align="center"><img src="docs/images/cover.png" alt="AJANS: ten AI agents, one operator and a live office dashboard"></p>
+
+<p align="center"><b>AI agents build, you decide.</b></p>
+
+<p align="center"><a href="#quick-start">Quick start</a> · <a href="#how-it-works">How it works</a> · <a href="#the-agents">The agents</a> · <a href="#the-dashboard">The dashboard</a> · <a href="#safety">Safety</a></p>
 
 AJANS is a multi-agent software studio that runs on the model subscriptions and free API quotas you already have.
 A lead agent plans the work and hands out tasks. Nine specialist agents design, build, review, test and market the
